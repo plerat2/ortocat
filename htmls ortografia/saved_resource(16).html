@@ -917,10 +917,6 @@
       font-weight: 700;
     }
 
-    .word.correct::after {
-      content: " ✓";
-    }
-
     .word.wrong-click {
       background: #fca5a5;
       animation: shake 0.3s;
@@ -1662,7 +1658,7 @@
     </div>
     <form id="start-form">
      <div class="form-group"><label for="user-name">Introdueix el teu nom:</label> <input type="text" id="user-name" placeholder="El teu nom" required="">
-     </div><button type="submit" class="btn-primary" id="start-button" disabled="" style="background: linear-gradient(135deg, rgb(126, 34, 206) 0%, rgb(91, 33, 182) 100%);">Comen��ar l'activitat</button>
+     </div><button type="submit" class="btn-primary" id="start-button" disabled="" style="background: linear-gradient(135deg, rgb(126, 34, 206) 0%, rgb(91, 33, 182) 100%);">Començar l'activitat</button>
     </form>
    </div><!-- Activity Screen -->
    <div class="activity-screen" id="activity-screen">
@@ -1685,7 +1681,7 @@
       </div>
       <div class="medals-display" id="medals-display">
        <div class="medal-icon" id="bronze-medal" title="Medalla de Bronze: 60%+">
-        ���
+        🥉
        </div>
        <div class="medal-icon" id="silver-medal" title="Medalla de Plata: 80%+">
         🥈
@@ -1702,7 +1698,7 @@
     <div class="content-area" id="content-area">
      <div class="text-display" id="text-display" style="font-size: 19.2px; color: rgb(31, 41, 55);"></div>
      <div class="feedback-box" id="feedback-box"></div>
-     <div class="controls"><button class="btn-help" id="help-button" style="background: linear-gradient(135deg, rgb(245, 158, 11) 0%, rgb(217, 119, 6) 100%);">��� Ajuda: Mostrar quantitat</button> <button class="btn-skip" id="skip-button">⏭️ Saltar aquesta frase</button> <button class="btn-check" id="check-button">Comprovar</button> <button class="btn-next" id="next-button">Continuar →</button>
+     <div class="controls"><button class="btn-help" id="help-button" style="background: linear-gradient(135deg, rgb(245, 158, 11) 0%, rgb(217, 119, 6) 100%);">💡 Ajuda: Mostrar quantitat</button> <button class="btn-skip" id="skip-button">⏭️ Saltar aquesta frase</button> <button class="btn-check" id="check-button">Comprovar</button> <button class="btn-next" id="next-button">Continuar →</button>
      </div>
     </div>
    </div><!-- Theory Modal -->
@@ -1771,9 +1767,9 @@
     const defaultConfig = {
       welcome_title: "✍️ Practica Ortografia Catalana",
       welcome_subtitle: "Grafies B/V i M/N",
-      start_button: "Comen��ar l'activitat",
+      start_button: "Començar l'activitat",
       theory_button: "📚 Consultar teoria",
-      help_button: "��� Ajuda: Mostrar quantitat",
+      help_button: "💡 Ajuda: Mostrar quantitat",
       background_color: "#1e3c72",
       secondary_color: "#7e22ce",
       accent_color: "#f59e0b",
@@ -1900,7 +1896,7 @@
         },
         corrections: [
           "caball → cavall (amb V)",
-          "cobard ��� covard (amb V)"
+          "cobard → covard (amb V)"
         ]
       },
       {
@@ -2055,7 +2051,7 @@
         ]
       },
       {
-        text: "La cunvivència al barri era excel·lent i pacífica. L'enb�� dividia perfectament les dues habitacions grans.",
+        text: "La cunvivència al barri era excel·lent i pacífica. L'enbà dividia perfectament les dues habitacions grans.",
         errors: {
           "cunvivència": { correct: "convivència", rule: "N davant V", hint: "N davant de V sempre" },
           "enbà": { correct: "envà", rule: "N davant V", hint: "N davant de V sempre" }
@@ -2494,6 +2490,7 @@
       if (userInput.toLowerCase() === correctAnswer.toLowerCase()) {
         correctedWords[incorrectWord] = correctAnswer;
         wordElement.classList.remove('clicked');
+        wordElement.textContent = correctAnswer;
         wordElement.classList.add('correct');
         
         const feedback = document.createElement('span');
@@ -2513,7 +2510,7 @@
       } else {
         const feedback = document.createElement('span');
         feedback.className = 'correction-feedback error';
-        feedback.textContent = '��� Prova-ho de nou';
+        feedback.textContent = '❌ Prova-ho de nou';
         popup.innerHTML = '';
         popup.appendChild(feedback);
         
@@ -2693,7 +2690,7 @@
         
         if (helpLevel === 2) {
           maxPoints = 5;
-          helpMessage = '<p style="color: #f59e0b; font-weight: 600;">������ Has utilitzat ajuda completa (quantitat + marcatge)</p>';
+          helpMessage = '<p style="color: #f59e0b; font-weight: 600;">📌 Has utilitzat ajuda completa (quantitat + marcatge)</p>';
         } else if (helpLevel === 1) {
           maxPoints = 8;
           helpMessage = '<p style="color: #f59e0b; font-weight: 600;">📌 Has utilitzat ajuda de quantitat</p>';
