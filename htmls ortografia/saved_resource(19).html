@@ -1,0 +1,1214 @@
+
+<!-- saved from url=(0260)https://1531601224-atari-embeds.googleusercontent.com/embeds/b7d7fb95bf528d1f5c39aace1dd829b8/inner-frame-minified.html?jsh=m%3B%2F_%2Fscs%2Fabc-static%2F_%2Fjs%2Fk%3Dgapi.lb.ca.9sZaketJJwY.O%2Fd%3D1%2Frs%3DAHpOoo_Q1os3Eg4K2AEM2fgqCXaBa_pquQ%2Fm%3D__features__ -->
+<html lang="ca" class="h-full"><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8"><!--<base href="https://1531601224-atari-embeds.googleusercontent.com/embeds/b7d7fb95bf528d1f5c39aace1dd829b8/inner-frame-minified.html?jsh=m%3B%2F_%2Fscs%2Fabc-static%2F_%2Fjs%2Fk%3Dgapi.lb.ca.9sZaketJJwY.O%2Fd%3D1%2Frs%3DAHpOoo_Q1os3Eg4K2AEM2fgqCXaBa_pquQ%2Fm%3D__features__" target="_blank">--><base href="." target="_blank">
+      <script>
+        (function() {
+          if (window.__atariInitRender) {
+            window.__atariInitRender(false);
+            return;
+          }
+          var isLiquid = false;
+          var guardsInstalled = false;
+          var LOCAL_DOWNLOAD_URL_RE = /^(?:blob|data):/i;
+          var PROTOCOL_RELATIVE_RE = /^[\/\\]{2}/;
+          var FORBIDDEN_TAG_RE = /^(?:iframe|frame|object|embed)$/i;
+          var XLINK_NS = 'http://www.w3.org/1999/xlink';
+          var origPreventDefault = Event.prototype.preventDefault;
+          var origStopPropagation = Event.prototype.stopPropagation;
+          var origStopImmediatePropagation =
+              Event.prototype.stopImmediatePropagation;
+          var origAddEventListener = EventTarget.prototype.addEventListener;
+          var origRemoveEventListener =
+              EventTarget.prototype.removeEventListener;
+          var origWindowStop = window.stop ? window.stop.bind(window) : null;
+          var origElementRemove = Element.prototype.remove;
+          var origGetAttribute = Element.prototype.getAttribute;
+          var origGetAttributeNS = Element.prototype.getAttributeNS;
+          var origHasAttribute = Element.prototype.hasAttribute;
+          var origHasAttributeNS = Element.prototype.hasAttributeNS;
+          var origSetAttribute = Element.prototype.setAttribute;
+          var origSetAttributeNS = Element.prototype.setAttributeNS;
+          var origSetAttributeNode = Element.prototype.setAttributeNode;
+          var origSetAttributeNodeNS = Element.prototype.setAttributeNodeNS;
+          var origRemoveAttribute = Element.prototype.removeAttribute;
+          var origRemoveAttributeNS = Element.prototype.removeAttributeNS;
+          var origComposedPath = Event.prototype.composedPath;
+          var origCreateElement = Document.prototype.createElement;
+          var origCreateElementNS = Document.prototype.createElementNS;
+          var validatingEvents =
+              typeof WeakSet !== 'undefined' ? new WeakSet() : null;
+          var activeDeferredListeners = null;
+          var inProgrammaticClick = 0;
+
+          function isLinkElement(el) {
+            var tag = el && el.tagName && el.tagName.toLowerCase();
+            return tag === 'a' || tag === 'area';
+          }
+
+          function hasLinkHref(link) {
+            return origHasAttribute.call(link, 'href') ||
+                origHasAttributeNS.call(link, XLINK_NS, 'href');
+          }
+
+          // Returns the href of an HTML or SVG link, which may only have the
+          // legacy xlink:href attribute.
+          function getLinkHref(link) {
+            return origGetAttribute.call(link, 'href') ||
+                origGetAttributeNS.call(link, XLINK_NS, 'href');
+          }
+
+          function removeLinkHref(link) {
+            origRemoveAttribute.call(link, 'href');
+            origRemoveAttributeNS.call(link, XLINK_NS, 'href');
+          }
+
+          // Returns whether the link downloads a file that the app created,
+          // which doesn't send data to other sites.
+          function isLocalDownloadLink(link, href) {
+            return origHasAttribute.call(link, 'download') &&
+                LOCAL_DOWNLOAD_URL_RE.test(href);
+          }
+
+          function isRefreshValue(val) {
+            return String(val || '').trim().toLowerCase() === 'refresh';
+          }
+
+          function purgeMetaRefresh(root) {
+            if (!root || !root.querySelectorAll) return;
+            var metas = root.querySelectorAll('meta[http-equiv]');
+            for (var i = 0; i < metas.length; i++) {
+              if (isRefreshValue(
+                  origGetAttribute.call(metas[i], 'http-equiv'))) {
+                origElementRemove.call(metas[i]);
+              }
+            }
+            var frames = root.querySelectorAll('iframe, frame, object, embed');
+            for (var j = 0; j < frames.length; j++) {
+              origElementRemove.call(frames[j]);
+            }
+          }
+
+          function getParentOrHost(node) {
+            if (!node) return null;
+            if (node.parentElement) return node.parentElement;
+            var parent = node.parentNode;
+            return parent && parent.host ? parent.host : null;
+          }
+
+          function findLinkFromNode(startNode, requireHref) {
+            var el = startNode;
+            while (el && el !== document) {
+              if (isLinkElement(el) && (!requireHref || hasLinkHref(el))) {
+                return el;
+              }
+              el = getParentOrHost(el);
+            }
+            return null;
+          }
+
+          function findLinkFromEvent(e) {
+            if (origComposedPath) {
+              try {
+                var path = origComposedPath.call(e);
+                for (var i = 0; i < path.length; i++) {
+                  var node = path[i];
+                  if (isLinkElement(node) && hasLinkHref(node)) {
+                    return node;
+                  }
+                }
+              } catch (err) {}
+            }
+            return findLinkFromNode(e.target, true);
+          }
+
+          // Keeps the app from opening popups, navigating its frame, and
+          // adding meta refresh tags. document.open() keeps the window, its
+          // prototypes, and the document, so these are installed once per
+          // frame rather than on every render.
+          function installNavigationGuards() {
+            try {
+              Object.defineProperty(window, 'open', {
+                value: function() {
+                  return null;
+                },
+                writable: false,
+                configurable: false
+              });
+            } catch (err) {
+              window.open = function() {
+                return null;
+              };
+            }
+            if (window.navigation && window.navigation.addEventListener) {
+              origAddEventListener.call(
+                  window.navigation, 'navigate', function(e) {
+                    if (!e.cancelable || e.destination.sameDocument) return;
+                    if (e.downloadRequest !== null &&
+                        LOCAL_DOWNLOAD_URL_RE.test(e.destination.url)) {
+                      return;
+                    }
+                    origPreventDefault.call(e);
+                  }, true);
+            }
+            var iframeWinDesc = typeof HTMLIFrameElement !== 'undefined' &&
+                Object.getOwnPropertyDescriptor(
+                    HTMLIFrameElement.prototype, 'contentWindow');
+            if (iframeWinDesc && iframeWinDesc.get) {
+              Object.defineProperty(
+                  HTMLIFrameElement.prototype, 'contentWindow', {
+                    get: function() {
+                      return null;
+                    },
+                    configurable: false,
+                    enumerable: true
+                  });
+            }
+            var iframeDocDesc = typeof HTMLIFrameElement !== 'undefined' &&
+                Object.getOwnPropertyDescriptor(
+                    HTMLIFrameElement.prototype, 'contentDocument');
+            if (iframeDocDesc && iframeDocDesc.get) {
+              Object.defineProperty(
+                  HTMLIFrameElement.prototype, 'contentDocument', {
+                    get: function() {
+                      return null;
+                    },
+                    configurable: false,
+                    enumerable: true
+                  });
+            }
+            Document.prototype.createElement = function(tagName, options) {
+              if (FORBIDDEN_TAG_RE.test(String(tagName || ''))) {
+                return origCreateElement.call(this, 'div', options);
+              }
+              return origCreateElement.apply(this, arguments);
+            };
+            if (origCreateElementNS) {
+              Document.prototype.createElementNS = function(ns, qName, opts) {
+                var local = String(qName || '').split(':').pop();
+                if (FORBIDDEN_TAG_RE.test(local)) {
+                  return origCreateElement.call(this, 'div');
+                }
+                return origCreateElementNS.apply(this, arguments);
+              };
+            }
+            var origClick = HTMLElement.prototype.click;
+            HTMLElement.prototype.click = function() {
+              var link = findLinkFromNode(this, true);
+              if (link) {
+                var clickHref = (getLinkHref(link) || '').trim();
+                if (!clickHref.startsWith('#') &&
+                    !isLocalDownloadLink(link, clickHref)) {
+                  return;
+                }
+              }
+              inProgrammaticClick++;
+              try {
+                return origClick.apply(this, arguments);
+              } finally {
+                inProgrammaticClick--;
+              }
+            };
+            function isMetaRefreshAttr(el, name, value) {
+              return el && el.tagName &&
+                  el.tagName.toLowerCase() === 'meta' &&
+                  String(name || '').trim().toLowerCase() === 'http-equiv' &&
+                  isRefreshValue(value);
+            }
+            function validateIfActiveLink(el) {
+              if (!activeDeferredListeners || !isLinkElement(el) ||
+                  !hasLinkHref(el)) {
+                return;
+              }
+              var curHref = (getLinkHref(el) || '').trim();
+              if (!curHref.startsWith('#')) {
+                handleLiquidExternalLink(
+                    activeDeferredListeners.event, el, curHref,
+                    activeDeferredListeners.programmatic);
+              }
+            }
+            Element.prototype.setAttribute = function(name, value) {
+              if (isMetaRefreshAttr(this, name, value)) {
+                origElementRemove.call(this);
+                return;
+              }
+              var res = origSetAttribute.apply(this, arguments);
+              if (String(name || '').toLowerCase() === 'href') {
+                validateIfActiveLink(this);
+              }
+              return res;
+            };
+            if (origSetAttributeNS) {
+              Element.prototype.setAttributeNS = function(ns, name, value) {
+                var local = String(name || '');
+                if (local.includes(':')) local = local.split(':').pop();
+                if (isMetaRefreshAttr(this, local, value)) {
+                  origElementRemove.call(this);
+                  return;
+                }
+                var res = origSetAttributeNS.apply(this, arguments);
+                if (local.toLowerCase() === 'href') {
+                  validateIfActiveLink(this);
+                }
+                return res;
+              };
+            }
+            if (origSetAttributeNode) {
+              Element.prototype.setAttributeNode = function(attr) {
+                if (attr && isMetaRefreshAttr(this, attr.name, attr.value)) {
+                  origElementRemove.call(this);
+                  return null;
+                }
+                var res = origSetAttributeNode.apply(this, arguments);
+                if (attr && String(attr.name || '').toLowerCase() === 'href') {
+                  validateIfActiveLink(this);
+                }
+                return res;
+              };
+            }
+            if (origSetAttributeNodeNS) {
+              Element.prototype.setAttributeNodeNS = function(attr) {
+                var name = attr && (attr.localName || attr.name);
+                if (attr && isMetaRefreshAttr(this, name, attr.value)) {
+                  origElementRemove.call(this);
+                  return null;
+                }
+                var res = origSetAttributeNodeNS.apply(this, arguments);
+                if (String(name || '').toLowerCase() === 'href') {
+                  validateIfActiveLink(this);
+                }
+                return res;
+              };
+            }
+            function wrapHrefSetter(ctor) {
+              if (!ctor || !ctor.prototype) return;
+              var hrefDesc = Object.getOwnPropertyDescriptor(
+                  ctor.prototype, 'href');
+              if (hrefDesc && hrefDesc.set) {
+                Object.defineProperty(ctor.prototype, 'href', {
+                  get: hrefDesc.get,
+                  set: function(value) {
+                    hrefDesc.set.call(this, value);
+                    validateIfActiveLink(this);
+                  },
+                  configurable: true,
+                  enumerable: true
+                });
+              }
+            }
+            if (typeof HTMLAnchorElement !== 'undefined') {
+              wrapHrefSetter(HTMLAnchorElement);
+            }
+            if (typeof HTMLAreaElement !== 'undefined') {
+              wrapHrefSetter(HTMLAreaElement);
+            }
+            if (typeof HTMLMetaElement !== 'undefined') {
+              var desc = Object.getOwnPropertyDescriptor(
+                  HTMLMetaElement.prototype, 'httpEquiv');
+              if (desc && desc.set) {
+                Object.defineProperty(HTMLMetaElement.prototype, 'httpEquiv', {
+                  get: desc.get,
+                  set: function(value) {
+                    if (isRefreshValue(value)) {
+                      origElementRemove.call(this);
+                      return;
+                    }
+                    desc.set.call(this, value);
+                  },
+                  configurable: true,
+                  enumerable: true
+                });
+              }
+            }
+            Event.prototype.stopPropagation = function() {
+              if (validatingEvents && validatingEvents.has(this)) {
+                return;
+              }
+              return origStopPropagation.apply(this, arguments);
+            };
+            Event.prototype.stopImmediatePropagation = function() {
+              if (validatingEvents && validatingEvents.has(this)) {
+                return;
+              }
+              return origStopImmediatePropagation.apply(this, arguments);
+            };
+            var cancelBubbleDesc = Object.getOwnPropertyDescriptor(
+                Event.prototype, 'cancelBubble');
+            if (cancelBubbleDesc && cancelBubbleDesc.set) {
+              Object.defineProperty(Event.prototype, 'cancelBubble', {
+                get: cancelBubbleDesc.get,
+                set: function(val) {
+                  if (val && validatingEvents && validatingEvents.has(this)) {
+                    return;
+                  }
+                  cancelBubbleDesc.set.call(this, val);
+                },
+                configurable: true,
+                enumerable: true
+              });
+            }
+            function wrapAddEventListener(origFn) {
+              return function(type, listener, options) {
+                var res = origFn.apply(this, arguments);
+                if (activeDeferredListeners &&
+                    type === activeDeferredListeners.type) {
+                  origRemoveEventListener.call(
+                      window, activeDeferredListeners.type,
+                      activeDeferredListeners.fn, false);
+                  origAddEventListener.call(
+                      window, activeDeferredListeners.type,
+                      activeDeferredListeners.fn, false);
+                }
+                return res;
+              };
+            }
+            var origWinAdd = window.addEventListener || origAddEventListener;
+            EventTarget.prototype.addEventListener =
+                wrapAddEventListener(origAddEventListener);
+            if (typeof Window !== 'undefined' && Window.prototype) {
+              try {
+                Window.prototype.addEventListener =
+                    wrapAddEventListener(origWinAdd);
+              } catch (err) {}
+            }
+            try {
+              window.addEventListener = wrapAddEventListener(origWinAdd);
+            } catch (err) {}
+            function observeMutations(target) {
+              if (!target || typeof MutationObserver === 'undefined') return;
+              new MutationObserver(function(mutations) {
+                if (activeDeferredListeners) {
+                  for (var i = 0; i < mutations.length; i++) {
+                    var m = mutations[i];
+                    if (m.type === 'attributes' &&
+                        isLinkElement(m.target) &&
+                        hasLinkHref(m.target)) {
+                      var mHref = (getLinkHref(m.target) || '').trim();
+                      if (!mHref.startsWith('#')) {
+                        handleLiquidExternalLink(
+                            activeDeferredListeners.event, m.target, mHref,
+                            activeDeferredListeners.programmatic);
+                      }
+                    }
+                  }
+                }
+                purgeMetaRefresh(target);
+              }).observe(target, {
+                childList: true,
+                subtree: true,
+                attributes: true,
+                attributeFilter: ['http-equiv', 'href']
+              });
+            }
+            observeMutations(document);
+            if (Element.prototype.attachShadow) {
+              var origAttachShadow = Element.prototype.attachShadow;
+              Element.prototype.attachShadow = function() {
+                var sr = origAttachShadow.apply(this, arguments);
+                observeMutations(sr);
+                return sr;
+              };
+            }
+          }
+
+          // Returns the URL of an absolute or protocol-relative href, or null.
+          function parseAbsoluteUrl(href) {
+            var candidate =
+                PROTOCOL_RELATIVE_RE.test(href) ? 'https:' + href : href;
+            try {
+              return new URL(candidate);
+            } catch (err) {
+              return null;
+            }
+          }
+
+          // Opens the link in a new tab through the Google redirector, which
+          // warns users before they leave for another site.
+          function routeThroughRedirector(link, url) {
+            var redirectUrl = url.href;
+            if (url.origin !== 'https://www.google.com' ||
+                url.pathname !== '/url' ||
+                !url.searchParams.has('q')) {
+              redirectUrl = 'https://www.google.com/url?q=' +
+                  encodeURIComponent(url.href);
+            }
+            origSetAttribute.call(link, 'href', redirectUrl);
+            origRemoveAttributeNS.call(link, XLINK_NS, 'href');
+            origSetAttribute.call(link, 'target', '_blank');
+            origSetAttribute.call(link, 'rel', 'noopener noreferrer');
+          }
+
+          // Lets Liquid App links open web pages only through the redirector,
+          // and blocks links with other protocols, such as javascript:.
+          // Context menu events rewrite or remove the link attribute so that
+          // "Open link in new tab" also goes through the redirector or is
+          // disabled.
+          function handleLiquidExternalLink(e, link, href, programmatic) {
+            if (isLocalDownloadLink(link, href)) return;
+            if (programmatic || inProgrammaticClick > 0) {
+              removeLinkHref(link);
+              origPreventDefault.call(e);
+              origStopPropagation.call(e);
+              return;
+            }
+            var url = parseAbsoluteUrl(href);
+            var protocol = url ? url.protocol : '';
+            if (protocol === 'http:' || protocol === 'https:') {
+              routeThroughRedirector(link, url);
+            } else if (protocol !== 'mailto:' && protocol !== 'tel:') {
+              if (e.type === 'contextmenu') {
+                removeLinkHref(link);
+              } else {
+                origPreventDefault.call(e);
+                origStopPropagation.call(e);
+              }
+            }
+          }
+
+          function validateLiquidLinkAfterBubble(e, anchor, programmatic) {
+            if (validatingEvents) {
+              validatingEvents.add(e);
+            }
+            var state = {
+              type: e.type,
+              fn: onBubble,
+              event: e,
+              programmatic: programmatic
+            };
+            activeDeferredListeners = state;
+            function checkTarget(ev) {
+              var targetLink = anchor || findLinkFromEvent(ev);
+              if (!targetLink || !hasLinkHref(targetLink)) return;
+              var latestHref = (getLinkHref(targetLink) || '').trim();
+              if (!latestHref.startsWith('#')) {
+                handleLiquidExternalLink(
+                    ev, targetLink, latestHref, programmatic);
+              }
+            }
+            Promise.resolve().then(function() {
+              checkTarget(e);
+              if (activeDeferredListeners === state) {
+                activeDeferredListeners = null;
+              }
+            });
+            function onBubble(ev) {
+              origRemoveEventListener.call(window, ev.type, onBubble, false);
+              checkTarget(ev);
+            }
+            origAddEventListener.call(window, e.type, onBubble, false);
+          }
+
+          function handleLinkClick(e) {
+            var programmatic = inProgrammaticClick > 0;
+            // Find the nearest ancestor link (handles nested icons, spans,
+            // svgs, and shadow DOM).
+            var anchor = findLinkFromEvent(e);
+            if (!anchor) {
+              if (isLiquid) {
+                validateLiquidLinkAfterBubble(e, null, programmatic);
+              }
+              return;
+            }
+
+            if (isLiquid) {
+              validateLiquidLinkAfterBubble(e, anchor, programmatic);
+            }
+            var href = (getLinkHref(anchor) || '').trim();
+            if (!href.startsWith('#')) {
+              if (isLiquid) {
+                handleLiquidExternalLink(e, anchor, href, programmatic);
+              }
+              return;
+            }
+            if (e.type === 'contextmenu') return;
+
+            // Prevent default <base target="_blank"> navigation to a new blank tab.
+            origPreventDefault.call(e);
+            if (!isLiquid) {
+              origStopPropagation.call(e);
+            }
+
+            // Handle empty anchor or top anchor.
+            if (href === '#' || href === '#top') {
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+              return;
+            }
+
+            // Resolve target element by id, falling back to legacy name attribute.
+            var targetId = href.slice(1);
+            try {
+              targetId = decodeURIComponent(targetId);
+            } catch (err) {}
+
+            var targetEl = document.getElementById(targetId);
+            if (!targetEl) {
+              try {
+                var escaped = window.CSS && CSS.escape ? CSS.escape(targetId) : targetId.replace(/["\\]/g, '\\$&');
+                targetEl = document.querySelector('[name="' + escaped + '"]');
+              } catch (err) {}
+            }
+
+            // Smoothly scroll to the target within the embed and update URL hash history.
+            if (targetEl) {
+              targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              if (window.history && window.history.pushState) {
+                window.history.pushState(null, '', href);
+              }
+            }
+          }
+
+          function initRender(nextIsLiquid) {
+            isLiquid = isLiquid || !!nextIsLiquid;
+            if (isLiquid) {
+              if (!guardsInstalled) {
+                guardsInstalled = true;
+                installNavigationGuards();
+              } else {
+                try {
+                  window.addEventListener =
+                      EventTarget.prototype.addEventListener;
+                } catch (err) {}
+              }
+              // document.open() removes the window's listeners, so this is
+              // added on every render.
+              origAddEventListener.call(window, 'beforeunload', function(e) {
+                origPreventDefault.call(e);
+                if (origWindowStop) {
+                  origWindowStop();
+                }
+              }, true);
+              purgeMetaRefresh(document);
+            }
+            // Listen during capturing phase to preempt <base target="_blank">.
+            origAddEventListener.call(
+                document, 'click', handleLinkClick, true);
+            if (isLiquid) {
+              origAddEventListener.call(
+                  document, 'auxclick', handleLinkClick, true);
+              origAddEventListener.call(
+                  document, 'contextmenu', handleLinkClick, true);
+            }
+          }
+
+          try {
+            Object.defineProperty(window, '__atariInitRender', {
+              value: initRender,
+              writable: false,
+              configurable: false
+            });
+          } catch (err) {
+            window.__atariInitRender = initRender;
+          }
+          initRender(false);
+        })();
+      </script>
+    
+
+
+ 
+ <meta name="viewport" content="width=device-width, initial-scale=1.0">
+ <title>Ortografia Unitat 3 – ESPA 2.2 Llengua catalana – CEPA Llevant</title>
+ <script src="./saved_resource"></script>
+ <link href="./css2" rel="stylesheet">
+ <style>
+ * { font-family: 'Poppins', sans-serif; }
+ .grafia-button { transition: all 0.2s ease; position: relative; }
+ .grafia-button:hover { transform: translateY(-2px); }
+ .grafia-button:active { transform: scale(0.95); }
+ @keyframes fadeIn { from { opacity: 0; transform: translateY(-10px);} to { opacity: 1; transform: translateY(0);} }
+ .bloc-card { transition: all 0.25s ease; }
+ .bloc-card:hover { transform: translateY(-4px) scale(1.02); }
+ </style>
+<style>*, ::before, ::after{--tw-border-spacing-x:0;--tw-border-spacing-y:0;--tw-translate-x:0;--tw-translate-y:0;--tw-rotate:0;--tw-skew-x:0;--tw-skew-y:0;--tw-scale-x:1;--tw-scale-y:1;--tw-pan-x: ;--tw-pan-y: ;--tw-pinch-zoom: ;--tw-scroll-snap-strictness:proximity;--tw-gradient-from-position: ;--tw-gradient-via-position: ;--tw-gradient-to-position: ;--tw-ordinal: ;--tw-slashed-zero: ;--tw-numeric-figure: ;--tw-numeric-spacing: ;--tw-numeric-fraction: ;--tw-ring-inset: ;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-color:rgb(59 130 246 / 0.5);--tw-ring-offset-shadow:0 0 #0000;--tw-ring-shadow:0 0 #0000;--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;--tw-blur: ;--tw-brightness: ;--tw-contrast: ;--tw-grayscale: ;--tw-hue-rotate: ;--tw-invert: ;--tw-saturate: ;--tw-sepia: ;--tw-drop-shadow: ;--tw-backdrop-blur: ;--tw-backdrop-brightness: ;--tw-backdrop-contrast: ;--tw-backdrop-grayscale: ;--tw-backdrop-hue-rotate: ;--tw-backdrop-invert: ;--tw-backdrop-opacity: ;--tw-backdrop-saturate: ;--tw-backdrop-sepia: ;--tw-contain-size: ;--tw-contain-layout: ;--tw-contain-paint: ;--tw-contain-style: }::backdrop{--tw-border-spacing-x:0;--tw-border-spacing-y:0;--tw-translate-x:0;--tw-translate-y:0;--tw-rotate:0;--tw-skew-x:0;--tw-skew-y:0;--tw-scale-x:1;--tw-scale-y:1;--tw-pan-x: ;--tw-pan-y: ;--tw-pinch-zoom: ;--tw-scroll-snap-strictness:proximity;--tw-gradient-from-position: ;--tw-gradient-via-position: ;--tw-gradient-to-position: ;--tw-ordinal: ;--tw-slashed-zero: ;--tw-numeric-figure: ;--tw-numeric-spacing: ;--tw-numeric-fraction: ;--tw-ring-inset: ;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-color:rgb(59 130 246 / 0.5);--tw-ring-offset-shadow:0 0 #0000;--tw-ring-shadow:0 0 #0000;--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;--tw-blur: ;--tw-brightness: ;--tw-contrast: ;--tw-grayscale: ;--tw-hue-rotate: ;--tw-invert: ;--tw-saturate: ;--tw-sepia: ;--tw-drop-shadow: ;--tw-backdrop-blur: ;--tw-backdrop-brightness: ;--tw-backdrop-contrast: ;--tw-backdrop-grayscale: ;--tw-backdrop-hue-rotate: ;--tw-backdrop-invert: ;--tw-backdrop-opacity: ;--tw-backdrop-saturate: ;--tw-backdrop-sepia: ;--tw-contain-size: ;--tw-contain-layout: ;--tw-contain-paint: ;--tw-contain-style: }/* ! tailwindcss v3.4.17 | MIT License | https://tailwindcss.com */*,::after,::before{box-sizing:border-box;border-width:0;border-style:solid;border-color:#e5e7eb}::after,::before{--tw-content:''}:host,html{line-height:1.5;-webkit-text-size-adjust:100%;-moz-tab-size:4;tab-size:4;font-family:ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";font-feature-settings:normal;font-variation-settings:normal;-webkit-tap-highlight-color:transparent}body{margin:0;line-height:inherit}hr{height:0;color:inherit;border-top-width:1px}abbr:where([title]){-webkit-text-decoration:underline dotted;text-decoration:underline dotted}h1,h2,h3,h4,h5,h6{font-size:inherit;font-weight:inherit}a{color:inherit;text-decoration:inherit}b,strong{font-weight:bolder}code,kbd,pre,samp{font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;font-feature-settings:normal;font-variation-settings:normal;font-size:1em}small{font-size:80%}sub,sup{font-size:75%;line-height:0;position:relative;vertical-align:baseline}sub{bottom:-.25em}sup{top:-.5em}table{text-indent:0;border-color:inherit;border-collapse:collapse}button,input,optgroup,select,textarea{font-family:inherit;font-feature-settings:inherit;font-variation-settings:inherit;font-size:100%;font-weight:inherit;line-height:inherit;letter-spacing:inherit;color:inherit;margin:0;padding:0}button,select{text-transform:none}button,input:where([type=button]),input:where([type=reset]),input:where([type=submit]){-webkit-appearance:button;background-color:transparent;background-image:none}:-moz-focusring{outline:auto}:-moz-ui-invalid{box-shadow:none}progress{vertical-align:baseline}::-webkit-inner-spin-button,::-webkit-outer-spin-button{height:auto}[type=search]{-webkit-appearance:textfield;outline-offset:-2px}::-webkit-search-decoration{-webkit-appearance:none}::-webkit-file-upload-button{-webkit-appearance:button;font:inherit}summary{display:list-item}blockquote,dd,dl,figure,h1,h2,h3,h4,h5,h6,hr,p,pre{margin:0}fieldset{margin:0;padding:0}legend{padding:0}menu,ol,ul{list-style:none;margin:0;padding:0}dialog{padding:0}textarea{resize:vertical}input::placeholder,textarea::placeholder{opacity:1;color:#9ca3af}[role=button],button{cursor:pointer}:disabled{cursor:default}audio,canvas,embed,iframe,img,object,svg,video{display:block;vertical-align:middle}img,video{max-width:100%;height:auto}[hidden]:where(:not([hidden=until-found])){display:none}.fixed{position:fixed}.inset-0{inset:0px}.left-1\/2{left:50%}.top-1\/2{top:50%}.z-50{z-index:50}.mx-4{margin-left:1rem;margin-right:1rem}.mx-auto{margin-left:auto;margin-right:auto}.mb-1{margin-bottom:0.25rem}.mb-2{margin-bottom:0.5rem}.mb-3{margin-bottom:0.75rem}.mb-4{margin-bottom:1rem}.mb-6{margin-bottom:1.5rem}.mb-8{margin-bottom:2rem}.mt-1{margin-top:0.25rem}.mt-2{margin-top:0.5rem}.inline-block{display:inline-block}.flex{display:flex}.grid{display:grid}.hidden{display:none}.h-3{height:0.75rem}.h-5{height:1.25rem}.h-full{height:100%}.min-h-full{min-height:100%}.w-20{width:5rem}.w-5{width:1.25rem}.w-full{width:100%}.max-w-2xl{max-width:42rem}.max-w-3xl{max-width:48rem}.max-w-4xl{max-width:56rem}.max-w-lg{max-width:32rem}.-translate-x-1\/2{--tw-translate-x:-50%;transform:translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}.-translate-y-1\/2{--tw-translate-y:-50%;transform:translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}.transform{transform:translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}.cursor-pointer{cursor:pointer}.grid-cols-2{grid-template-columns:repeat(2, minmax(0, 1fr))}.flex-col{flex-direction:column}.flex-wrap{flex-wrap:wrap}.items-center{align-items:center}.justify-center{justify-content:center}.justify-between{justify-content:space-between}.gap-1{gap:0.25rem}.gap-2{gap:0.5rem}.gap-3{gap:0.75rem}.gap-4{gap:1rem}.gap-6{gap:1.5rem}.space-y-2 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(0.5rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(0.5rem * var(--tw-space-y-reverse))}.overflow-auto{overflow:auto}.overflow-hidden{overflow:hidden}.rounded{border-radius:0.25rem}.rounded-2xl{border-radius:1rem}.rounded-3xl{border-radius:1.5rem}.rounded-full{border-radius:9999px}.rounded-xl{border-radius:0.75rem}.border-2{border-width:2px}.border-4{border-width:4px}.border-amber-300{--tw-border-opacity:1;border-color:rgb(252 211 77 / var(--tw-border-opacity, 1))}.border-cyan-200{--tw-border-opacity:1;border-color:rgb(165 243 252 / var(--tw-border-opacity, 1))}.border-cyan-300{--tw-border-opacity:1;border-color:rgb(103 232 249 / var(--tw-border-opacity, 1))}.border-emerald-200{--tw-border-opacity:1;border-color:rgb(167 243 208 / var(--tw-border-opacity, 1))}.border-emerald-300{--tw-border-opacity:1;border-color:rgb(110 231 183 / var(--tw-border-opacity, 1))}.border-indigo-300{--tw-border-opacity:1;border-color:rgb(165 180 252 / var(--tw-border-opacity, 1))}.border-lime-300{--tw-border-opacity:1;border-color:rgb(190 242 100 / var(--tw-border-opacity, 1))}.border-orange-300{--tw-border-opacity:1;border-color:rgb(253 186 116 / var(--tw-border-opacity, 1))}.border-rose-300{--tw-border-opacity:1;border-color:rgb(253 164 175 / var(--tw-border-opacity, 1))}.border-sky-300{--tw-border-opacity:1;border-color:rgb(125 211 252 / var(--tw-border-opacity, 1))}.border-slate-200{--tw-border-opacity:1;border-color:rgb(226 232 240 / var(--tw-border-opacity, 1))}.border-slate-300{--tw-border-opacity:1;border-color:rgb(203 213 225 / var(--tw-border-opacity, 1))}.border-teal-300{--tw-border-opacity:1;border-color:rgb(94 234 212 / var(--tw-border-opacity, 1))}.border-violet-300{--tw-border-opacity:1;border-color:rgb(196 181 253 / var(--tw-border-opacity, 1))}.bg-black\/60{background-color:rgb(0 0 0 / 0.6)}.bg-slate-200{--tw-bg-opacity:1;background-color:rgb(226 232 240 / var(--tw-bg-opacity, 1))}.bg-slate-600{--tw-bg-opacity:1;background-color:rgb(71 85 105 / var(--tw-bg-opacity, 1))}.bg-white{--tw-bg-opacity:1;background-color:rgb(255 255 255 / var(--tw-bg-opacity, 1))}.bg-gradient-to-br{background-image:linear-gradient(to bottom right, var(--tw-gradient-stops))}.bg-gradient-to-r{background-image:linear-gradient(to right, var(--tw-gradient-stops))}.from-amber-400{--tw-gradient-from:#fbbf24 var(--tw-gradient-from-position);--tw-gradient-to:rgb(251 191 36 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), var(--tw-gradient-to)}.from-cyan-400{--tw-gradient-from:#22d3ee var(--tw-gradient-from-position);--tw-gradient-to:rgb(34 211 238 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), var(--tw-gradient-to)}.from-cyan-50{--tw-gradient-from:#ecfeff var(--tw-gradient-from-position);--tw-gradient-to:rgb(236 254 255 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), var(--tw-gradient-to)}.from-cyan-500{--tw-gradient-from:#06b6d4 var(--tw-gradient-from-position);--tw-gradient-to:rgb(6 182 212 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), var(--tw-gradient-to)}.from-cyan-600{--tw-gradient-from:#0891b2 var(--tw-gradient-from-position);--tw-gradient-to:rgb(8 145 178 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), var(--tw-gradient-to)}.from-emerald-400{--tw-gradient-from:#34d399 var(--tw-gradient-from-position);--tw-gradient-to:rgb(52 211 153 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), var(--tw-gradient-to)}.from-emerald-50{--tw-gradient-from:#ecfdf5 var(--tw-gradient-from-position);--tw-gradient-to:rgb(236 253 245 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), var(--tw-gradient-to)}.from-emerald-500{--tw-gradient-from:#10b981 var(--tw-gradient-from-position);--tw-gradient-to:rgb(16 185 129 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), var(--tw-gradient-to)}.from-emerald-600{--tw-gradient-from:#059669 var(--tw-gradient-from-position);--tw-gradient-to:rgb(5 150 105 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), var(--tw-gradient-to)}.from-indigo-400{--tw-gradient-from:#818cf8 var(--tw-gradient-from-position);--tw-gradient-to:rgb(129 140 248 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), var(--tw-gradient-to)}.from-lime-400{--tw-gradient-from:#a3e635 var(--tw-gradient-from-position);--tw-gradient-to:rgb(163 230 53 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), var(--tw-gradient-to)}.from-lime-50{--tw-gradient-from:#f7fee7 var(--tw-gradient-from-position);--tw-gradient-to:rgb(247 254 231 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), var(--tw-gradient-to)}.from-lime-500{--tw-gradient-from:#84cc16 var(--tw-gradient-from-position);--tw-gradient-to:rgb(132 204 22 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), var(--tw-gradient-to)}.from-orange-400{--tw-gradient-from:#fb923c var(--tw-gradient-from-position);--tw-gradient-to:rgb(251 146 60 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), var(--tw-gradient-to)}.from-orange-500{--tw-gradient-from:#f97316 var(--tw-gradient-from-position);--tw-gradient-to:rgb(249 115 22 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), var(--tw-gradient-to)}.from-pink-500{--tw-gradient-from:#ec4899 var(--tw-gradient-from-position);--tw-gradient-to:rgb(236 72 153 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), var(--tw-gradient-to)}.from-purple-500{--tw-gradient-from:#a855f7 var(--tw-gradient-from-position);--tw-gradient-to:rgb(168 85 247 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), var(--tw-gradient-to)}.from-rose-400{--tw-gradient-from:#fb7185 var(--tw-gradient-from-position);--tw-gradient-to:rgb(251 113 133 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), var(--tw-gradient-to)}.from-rose-500{--tw-gradient-from:#f43f5e var(--tw-gradient-from-position);--tw-gradient-to:rgb(244 63 94 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), var(--tw-gradient-to)}.from-sky-400{--tw-gradient-from:#38bdf8 var(--tw-gradient-from-position);--tw-gradient-to:rgb(56 189 248 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), var(--tw-gradient-to)}.from-slate-500{--tw-gradient-from:#64748b var(--tw-gradient-from-position);--tw-gradient-to:rgb(100 116 139 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), var(--tw-gradient-to)}.from-teal-400{--tw-gradient-from:#2dd4bf var(--tw-gradient-from-position);--tw-gradient-to:rgb(45 212 191 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), var(--tw-gradient-to)}.from-violet-400{--tw-gradient-from:#a78bfa var(--tw-gradient-from-position);--tw-gradient-to:rgb(167 139 250 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), var(--tw-gradient-to)}.from-white{--tw-gradient-from:#fff var(--tw-gradient-from-position);--tw-gradient-to:rgb(255 255 255 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), var(--tw-gradient-to)}.via-emerald-50{--tw-gradient-to:rgb(236 253 245 / 0)  var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), #ecfdf5 var(--tw-gradient-via-position), var(--tw-gradient-to)}.via-fuchsia-500{--tw-gradient-to:rgb(217 70 239 / 0)  var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), #d946ef var(--tw-gradient-via-position), var(--tw-gradient-to)}.via-teal-600{--tw-gradient-to:rgb(13 148 136 / 0)  var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), #0d9488 var(--tw-gradient-via-position), var(--tw-gradient-to)}.to-amber-500{--tw-gradient-to:#f59e0b var(--tw-gradient-to-position)}.to-blue-50{--tw-gradient-to:#eff6ff var(--tw-gradient-to-position)}.to-blue-600{--tw-gradient-to:#2563eb var(--tw-gradient-to-position)}.to-cyan-50{--tw-gradient-to:#ecfeff var(--tw-gradient-to-position)}.to-cyan-500{--tw-gradient-to:#06b6d4 var(--tw-gradient-to-position)}.to-cyan-600{--tw-gradient-to:#0891b2 var(--tw-gradient-to-position)}.to-emerald-500{--tw-gradient-to:#10b981 var(--tw-gradient-to-position)}.to-emerald-600{--tw-gradient-to:#059669 var(--tw-gradient-to-position)}.to-indigo-500{--tw-gradient-to:#6366f1 var(--tw-gradient-to-position)}.to-lime-500{--tw-gradient-to:#84cc16 var(--tw-gradient-to-position)}.to-lime-600{--tw-gradient-to:#65a30d var(--tw-gradient-to-position)}.to-orange-500{--tw-gradient-to:#f97316 var(--tw-gradient-to-position)}.to-orange-600{--tw-gradient-to:#ea580c var(--tw-gradient-to-position)}.to-pink-600{--tw-gradient-to:#db2777 var(--tw-gradient-to-position)}.to-purple-600{--tw-gradient-to:#9333ea var(--tw-gradient-to-position)}.to-rose-500{--tw-gradient-to:#f43f5e var(--tw-gradient-to-position)}.to-sky-500{--tw-gradient-to:#0ea5e9 var(--tw-gradient-to-position)}.to-slate-50{--tw-gradient-to:#f8fafc var(--tw-gradient-to-position)}.to-slate-600{--tw-gradient-to:#475569 var(--tw-gradient-to-position)}.to-teal-500{--tw-gradient-to:#14b8a6 var(--tw-gradient-to-position)}.to-violet-500{--tw-gradient-to:#8b5cf6 var(--tw-gradient-to-position)}.bg-clip-text{-webkit-background-clip:text;background-clip:text}.p-10{padding:2.5rem}.p-4{padding:1rem}.p-6{padding:1.5rem}.p-8{padding:2rem}.px-4{padding-left:1rem;padding-right:1rem}.px-6{padding-left:1.5rem;padding-right:1.5rem}.px-8{padding-left:2rem;padding-right:2rem}.py-2{padding-top:0.5rem;padding-bottom:0.5rem}.py-3{padding-top:0.75rem;padding-bottom:0.75rem}.py-4{padding-top:1rem;padding-bottom:1rem}.py-6{padding-top:1.5rem;padding-bottom:1.5rem}.text-left{text-align:left}.text-center{text-align:center}.text-2xl{font-size:1.5rem;line-height:2rem}.text-3xl{font-size:1.875rem;line-height:2.25rem}.text-4xl{font-size:2.25rem;line-height:2.5rem}.text-5xl{font-size:3rem;line-height:1}.text-6xl{font-size:3.75rem;line-height:1}.text-7xl{font-size:4.5rem;line-height:1}.text-base{font-size:1rem;line-height:1.5rem}.text-lg{font-size:1.125rem;line-height:1.75rem}.text-sm{font-size:0.875rem;line-height:1.25rem}.text-xs{font-size:0.75rem;line-height:1rem}.font-black{font-weight:900}.font-bold{font-weight:700}.font-semibold{font-weight:600}.uppercase{text-transform:uppercase}.italic{font-style:italic}.tracking-tight{letter-spacing:-0.025em}.tracking-wider{letter-spacing:0.05em}.tracking-widest{letter-spacing:0.1em}.text-amber-100{--tw-text-opacity:1;color:rgb(254 243 199 / var(--tw-text-opacity, 1))}.text-amber-600{--tw-text-opacity:1;color:rgb(217 119 6 / var(--tw-text-opacity, 1))}.text-cyan-100{--tw-text-opacity:1;color:rgb(207 250 254 / var(--tw-text-opacity, 1))}.text-cyan-600{--tw-text-opacity:1;color:rgb(8 145 178 / var(--tw-text-opacity, 1))}.text-emerald-100{--tw-text-opacity:1;color:rgb(209 250 229 / var(--tw-text-opacity, 1))}.text-emerald-600{--tw-text-opacity:1;color:rgb(5 150 105 / var(--tw-text-opacity, 1))}.text-orange-600{--tw-text-opacity:1;color:rgb(234 88 12 / var(--tw-text-opacity, 1))}.text-pink-600{--tw-text-opacity:1;color:rgb(219 39 119 / var(--tw-text-opacity, 1))}.text-purple-600{--tw-text-opacity:1;color:rgb(147 51 234 / var(--tw-text-opacity, 1))}.text-sky-100{--tw-text-opacity:1;color:rgb(224 242 254 / var(--tw-text-opacity, 1))}.text-sky-600{--tw-text-opacity:1;color:rgb(2 132 199 / var(--tw-text-opacity, 1))}.text-slate-400{--tw-text-opacity:1;color:rgb(148 163 184 / var(--tw-text-opacity, 1))}.text-slate-500{--tw-text-opacity:1;color:rgb(100 116 139 / var(--tw-text-opacity, 1))}.text-slate-600{--tw-text-opacity:1;color:rgb(71 85 105 / var(--tw-text-opacity, 1))}.text-slate-700{--tw-text-opacity:1;color:rgb(51 65 85 / var(--tw-text-opacity, 1))}.text-slate-800{--tw-text-opacity:1;color:rgb(30 41 59 / var(--tw-text-opacity, 1))}.text-transparent{color:transparent}.text-white{--tw-text-opacity:1;color:rgb(255 255 255 / var(--tw-text-opacity, 1))}.text-white\/80{color:rgb(255 255 255 / 0.8)}.underline{-webkit-text-decoration-line:underline;text-decoration-line:underline}.shadow-2xl{--tw-shadow:0 25px 50px -12px rgb(0 0 0 / 0.25);--tw-shadow-colored:0 25px 50px -12px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.shadow-inner{--tw-shadow:inset 0 2px 4px 0 rgb(0 0 0 / 0.05);--tw-shadow-colored:inset 0 2px 4px 0 var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.shadow-lg{--tw-shadow:0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);--tw-shadow-colored:0 10px 15px -3px var(--tw-shadow-color), 0 4px 6px -4px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.backdrop-blur-sm{--tw-backdrop-blur:blur(4px);-webkit-backdrop-filter:var(--tw-backdrop-blur) var(--tw-backdrop-brightness) var(--tw-backdrop-contrast) var(--tw-backdrop-grayscale) var(--tw-backdrop-hue-rotate) var(--tw-backdrop-invert) var(--tw-backdrop-opacity) var(--tw-backdrop-saturate) var(--tw-backdrop-sepia);backdrop-filter:var(--tw-backdrop-blur) var(--tw-backdrop-brightness) var(--tw-backdrop-contrast) var(--tw-backdrop-grayscale) var(--tw-backdrop-hue-rotate) var(--tw-backdrop-invert) var(--tw-backdrop-opacity) var(--tw-backdrop-saturate) var(--tw-backdrop-sepia)}.transition-all{transition-property:all;transition-timing-function:cubic-bezier(0.4, 0, 0.2, 1);transition-duration:150ms}.duration-500{transition-duration:500ms}.ease-out{transition-timing-function:cubic-bezier(0, 0, 0.2, 1)}.hover\:scale-105:hover{--tw-scale-x:1.05;--tw-scale-y:1.05;transform:translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}.hover\:bg-slate-700:hover{--tw-bg-opacity:1;background-color:rgb(51 65 85 / var(--tw-bg-opacity, 1))}.hover\:from-amber-500:hover{--tw-gradient-from:#f59e0b var(--tw-gradient-from-position);--tw-gradient-to:rgb(245 158 11 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), var(--tw-gradient-to)}.hover\:from-cyan-600:hover{--tw-gradient-from:#0891b2 var(--tw-gradient-from-position);--tw-gradient-to:rgb(8 145 178 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), var(--tw-gradient-to)}.hover\:from-emerald-500:hover{--tw-gradient-from:#10b981 var(--tw-gradient-from-position);--tw-gradient-to:rgb(16 185 129 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), var(--tw-gradient-to)}.hover\:from-emerald-600:hover{--tw-gradient-from:#059669 var(--tw-gradient-from-position);--tw-gradient-to:rgb(5 150 105 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), var(--tw-gradient-to)}.hover\:from-indigo-500:hover{--tw-gradient-from:#6366f1 var(--tw-gradient-from-position);--tw-gradient-to:rgb(99 102 241 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), var(--tw-gradient-to)}.hover\:from-lime-500:hover{--tw-gradient-from:#84cc16 var(--tw-gradient-from-position);--tw-gradient-to:rgb(132 204 22 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), var(--tw-gradient-to)}.hover\:from-lime-600:hover{--tw-gradient-from:#65a30d var(--tw-gradient-from-position);--tw-gradient-to:rgb(101 163 13 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), var(--tw-gradient-to)}.hover\:from-orange-500:hover{--tw-gradient-from:#f97316 var(--tw-gradient-from-position);--tw-gradient-to:rgb(249 115 22 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), var(--tw-gradient-to)}.hover\:from-rose-500:hover{--tw-gradient-from:#f43f5e var(--tw-gradient-from-position);--tw-gradient-to:rgb(244 63 94 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), var(--tw-gradient-to)}.hover\:from-sky-500:hover{--tw-gradient-from:#0ea5e9 var(--tw-gradient-from-position);--tw-gradient-to:rgb(14 165 233 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), var(--tw-gradient-to)}.hover\:from-slate-600:hover{--tw-gradient-from:#475569 var(--tw-gradient-from-position);--tw-gradient-to:rgb(71 85 105 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), var(--tw-gradient-to)}.hover\:from-teal-500:hover{--tw-gradient-from:#14b8a6 var(--tw-gradient-from-position);--tw-gradient-to:rgb(20 184 166 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), var(--tw-gradient-to)}.hover\:from-violet-500:hover{--tw-gradient-from:#8b5cf6 var(--tw-gradient-from-position);--tw-gradient-to:rgb(139 92 246 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), var(--tw-gradient-to)}.hover\:to-amber-600:hover{--tw-gradient-to:#d97706 var(--tw-gradient-to-position)}.hover\:to-cyan-600:hover{--tw-gradient-to:#0891b2 var(--tw-gradient-to-position)}.hover\:to-cyan-700:hover{--tw-gradient-to:#0e7490 var(--tw-gradient-to-position)}.hover\:to-emerald-600:hover{--tw-gradient-to:#059669 var(--tw-gradient-to-position)}.hover\:to-indigo-600:hover{--tw-gradient-to:#4f46e5 var(--tw-gradient-to-position)}.hover\:to-lime-600:hover{--tw-gradient-to:#65a30d var(--tw-gradient-to-position)}.hover\:to-lime-700:hover{--tw-gradient-to:#4d7c0f var(--tw-gradient-to-position)}.hover\:to-orange-600:hover{--tw-gradient-to:#ea580c var(--tw-gradient-to-position)}.hover\:to-rose-600:hover{--tw-gradient-to:#e11d48 var(--tw-gradient-to-position)}.hover\:to-sky-600:hover{--tw-gradient-to:#0284c7 var(--tw-gradient-to-position)}.hover\:to-slate-700:hover{--tw-gradient-to:#334155 var(--tw-gradient-to-position)}.hover\:to-teal-600:hover{--tw-gradient-to:#0d9488 var(--tw-gradient-to-position)}.hover\:to-violet-600:hover{--tw-gradient-to:#7c3aed var(--tw-gradient-to-position)}.hover\:text-slate-700:hover{--tw-text-opacity:1;color:rgb(51 65 85 / var(--tw-text-opacity, 1))}.hover\:text-slate-800:hover{--tw-text-opacity:1;color:rgb(30 41 59 / var(--tw-text-opacity, 1))}.focus\:ring-0:focus{--tw-ring-offset-shadow:var(--tw-ring-inset) 0 0 0 var(--tw-ring-offset-width) var(--tw-ring-offset-color);--tw-ring-shadow:var(--tw-ring-inset) 0 0 0 calc(0px + var(--tw-ring-offset-width)) var(--tw-ring-color);box-shadow:var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow, 0 0 #0000)}@media (min-width: 768px){.md\:grid-cols-2{grid-template-columns:repeat(2, minmax(0, 1fr))}.md\:p-6{padding:1.5rem}.md\:text-5xl{font-size:3rem;line-height:1}.md\:text-7xl{font-size:4.5rem;line-height:1}.md\:text-lg{font-size:1.125rem;line-height:1.75rem}}</style></head>
+<body class="h-full bg-gradient-to-br from-lime-50 via-emerald-50 to-cyan-50 overflow-auto">
+<div id="app-container" class="w-full min-h-full p-4 md:p-6">
+
+ <!-- ===== PANTALLA 0: SELECTOR DE BLOC ===== -->
+ <div id="bloc-selector" class="max-w-3xl mx-auto">
+  <div class="text-center mb-8">
+   <p class="text-slate-500 text-sm font-bold uppercase tracking-widest mb-2">ESPA 2.2 · CEPA Llevant · Prof. Josep Peiró</p>
+   <h1 class="text-3xl md:text-5xl font-black text-transparent bg-clip-text bg-gradient-to-r from-emerald-600 via-teal-600 to-cyan-600 mb-2">Ortografia Unitat 3</h1>
+   <p class="text-slate-600 text-base md:text-lg font-semibold">Llengua catalana</p>
+  </div>
+  <p class="text-center text-slate-700 font-bold text-lg mb-6">Quin bloc vols practicar?</p>
+  <div class="grid md:grid-cols-2 gap-6 mb-8">
+   <!-- Bloc B/V -->
+   <div class="bloc-card bg-gradient-to-br from-amber-400 to-lime-500 rounded-3xl p-8 shadow-2xl border-4 border-amber-300 cursor-pointer" id="select-bv-btn">
+    <div class="text-center text-white">
+     <div class="text-6xl mb-4">🔤</div>
+     <h2 class="text-4xl font-black mb-3">B / V</h2>
+     <p class="text-amber-100 font-semibold mb-4">Practica la distinció entre B i V</p>
+     <ul class="text-left text-amber-100 text-sm space-y-2 mb-6">
+      <li>✓ Paraules amb <b>B</b></li>
+      <li>✓ Paraules amb <b>V</b></li>
+     </ul>
+     <div class="bg-white text-amber-600 font-black py-3 px-6 rounded-full">Triar bloc B / V</div>
+    </div>
+   </div>
+   <!-- Bloc M/N -->
+   <div class="bloc-card bg-gradient-to-br from-sky-400 to-violet-500 rounded-3xl p-8 shadow-2xl border-4 border-sky-300 cursor-pointer" id="select-mn-btn">
+    <div class="text-center text-white">
+     <div class="text-6xl mb-4">✍️</div>
+     <h2 class="text-4xl font-black mb-3">M / N</h2>
+     <p class="text-sky-100 font-semibold mb-4">Practica M, N, MB, MP, MM, MF, NV, NM, NF</p>
+     <ul class="text-left text-sky-100 text-sm space-y-2 mb-6">
+      <li>✓ Grafies <b>M · MB · MP · MM · MF</b></li>
+      <li>✓ Grafies <b>N · NV · NM · NF</b></li>
+     </ul>
+     <div class="bg-white text-sky-600 font-black py-3 px-6 rounded-full">Triar bloc M / N</div>
+    </div>
+   </div>
+  </div>
+ </div>
+
+ <!-- ===== PANTALLA 1: MENÚ DE MODE (apareix un cop triat bloc) ===== -->
+ <div id="main-menu" class="max-w-4xl mx-auto hidden">
+  <div class="text-center mb-6">
+   <p class="text-slate-500 text-sm font-bold uppercase tracking-widest mb-1">ESPA 2.2 · CEPA Llevant · Prof. Josep Peiró</p>
+   <h1 id="main-title" class="text-3xl md:text-5xl font-black text-transparent bg-clip-text bg-gradient-to-r from-emerald-600 via-teal-600 to-cyan-600 mb-2">Ortografia Unitat 3</h1>
+   <p id="bloc-subtitle" class="text-slate-700 text-base md:text-lg font-semibold mb-3"></p>
+   <div class="mt-2 flex flex-col items-center gap-1">
+    <div class="flex items-center gap-2">
+      <input type="checkbox" id="toggle-hints" class="h-5 w-5 rounded border-2 border-slate-300 text-emerald-600 focus:ring-0">
+      <label for="toggle-hints" class="text-slate-700 text-sm font-semibold">Mostra pistes (singular/base)</label>
+    </div>
+    <p class="text-xs text-slate-500">ℹ️ Les paraules amb risc de confusió mostren sempre una pista (encara que desactivis el botó de pistes).</p>
+   </div>
+  </div>
+  <div class="grid md:grid-cols-2 gap-6 mb-8">
+   <div class="bg-gradient-to-br from-emerald-400 to-emerald-500 rounded-3xl p-8 shadow-2xl border-4 border-emerald-300 cursor-pointer" id="practice-mode-btn">
+    <div class="text-center text-white">
+     <div class="text-6xl mb-4">📚</div>
+     <h2 class="text-3xl font-black mb-3">Mode Pràctica</h2>
+     <p class="text-emerald-100 font-semibold mb-4">Sèries de 10 paraules</p>
+     <ul class="text-left text-emerald-100 text-sm space-y-2 mb-6">
+      <li>✓ Sense límit de temps</li>
+      <li>✓ Continua quan vulguis</li>
+      <li>✓ Perfecte per aprendre</li>
+     </ul>
+     <div class="bg-white text-emerald-600 font-black py-3 px-6 rounded-full">Comença</div>
+    </div>
+   </div>
+   <div class="bg-gradient-to-br from-cyan-400 to-sky-500 rounded-3xl p-8 shadow-2xl border-4 border-cyan-300 cursor-pointer" id="competition-mode-btn">
+    <div class="text-center text-white">
+     <div class="text-6xl mb-4">⏱️</div>
+     <h2 class="text-3xl font-black mb-3">Mode Competició</h2>
+     <p class="text-cyan-100 font-semibold mb-4">2 minuts de repte</p>
+     <ul class="text-left text-cyan-100 text-sm space-y-2 mb-6">
+      <li>✓ Contra el cronòmetre</li>
+      <li>✓ Punts, encerts i ratxa</li>
+      <li>✓ Sense rànquing</li>
+     </ul>
+     <div class="bg-white text-cyan-600 font-black py-3 px-6 rounded-full">Competeix</div>
+    </div>
+   </div>
+  </div>
+  <div class="text-center">
+   <button id="back-to-bloc-btn" class="text-slate-500 hover:text-slate-700 font-bold underline text-sm">← Canviar de bloc</button>
+  </div>
+ </div>
+
+ <!-- ===== PANTALLA 2: JOC ===== -->
+ <div id="game-screen" class="hidden">
+  <div class="flex justify-between items-center mb-4">
+   <button id="back-to-menu-btn" class="bg-slate-600 hover:bg-slate-700 text-white font-bold py-2 px-4 rounded-full shadow-lg"> ← Menú </button>
+   <div id="mode-indicator" class="text-lg font-black text-slate-700"></div>
+   <div class="w-20"></div>
+  </div>
+  <div id="timer-container" class="hidden text-center mb-4">
+   <div class="bg-gradient-to-br from-rose-500 to-orange-500 text-white rounded-2xl px-8 py-4 inline-block shadow-lg">
+    <div class="text-sm font-bold uppercase tracking-wider">Temps Restant</div>
+    <div class="text-4xl font-black"><span id="timer">2:00</span></div>
+   </div>
+  </div>
+  <div class="flex flex-wrap justify-center gap-3 mb-6 max-w-4xl mx-auto">
+   <div class="bg-gradient-to-br from-purple-500 to-purple-600 rounded-xl px-6 py-3 shadow-lg">
+    <div class="text-white/80 text-xs font-bold uppercase tracking-wider">Punts</div>
+    <div class="text-white text-2xl font-black"><span id="points">0</span> pts</div>
+   </div>
+   <div class="bg-gradient-to-br from-emerald-500 to-emerald-600 rounded-xl px-6 py-3 shadow-lg">
+    <div class="text-white/80 text-xs font-bold uppercase tracking-wider">Encerts</div>
+    <div class="text-white text-2xl font-black"><span id="correct-count">0</span></div>
+   </div>
+   <div class="bg-gradient-to-br from-pink-500 to-pink-600 rounded-xl px-6 py-3 shadow-lg">
+    <div class="text-white/80 text-xs font-bold uppercase tracking-wider">Ratxa</div>
+    <div class="text-white text-2xl font-black">🔥 <span id="streak">0</span></div>
+   </div>
+   <div id="round-display" class="bg-gradient-to-br from-orange-500 to-orange-600 rounded-xl px-6 py-3 shadow-lg">
+    <div class="text-white/80 text-xs font-bold uppercase tracking-wider">Paraules</div>
+    <div class="text-white text-2xl font-black"><span id="words-completed">0</span>/10</div>
+   </div>
+  </div>
+  <div class="max-w-3xl mx-auto mb-4">
+   <div class="bg-slate-200 rounded-full h-3 overflow-hidden shadow-inner">
+    <div id="progress-bar" class="bg-gradient-to-r from-emerald-500 via-fuchsia-500 to-orange-500 h-full transition-all duration-500 ease-out" style="width: 0%"></div>
+   </div>
+  </div>
+
+  <!-- Botons B/V -->
+  <div id="buttons-bv" class="flex flex-wrap justify-center gap-3 mb-6 max-w-3xl mx-auto hidden">
+   <button class="grafia-button bg-gradient-to-br from-lime-400 to-lime-500 hover:from-lime-500 hover:to-lime-600 text-white rounded-2xl px-8 py-4 shadow-lg border-4 border-lime-300" data-grafia="b"><span class="text-4xl font-black">B</span></button>
+   <button class="grafia-button bg-gradient-to-br from-amber-400 to-amber-500 hover:from-amber-500 hover:to-amber-600 text-white rounded-2xl px-8 py-4 shadow-lg border-4 border-amber-300" data-grafia="v"><span class="text-4xl font-black">V</span></button>
+  </div>
+
+  <!-- Botons M/N -->
+  <div id="buttons-mn" class="flex flex-wrap justify-center gap-3 mb-6 max-w-3xl mx-auto hidden">
+   <button class="grafia-button bg-gradient-to-br from-cyan-500 to-cyan-600 hover:from-cyan-600 hover:to-cyan-700 text-white rounded-2xl px-8 py-4 shadow-lg border-4 border-cyan-300" data-grafia="m"><span class="text-4xl font-black">M</span></button>
+   <button class="grafia-button bg-gradient-to-br from-sky-400 to-sky-500 hover:from-sky-500 hover:to-sky-600 text-white rounded-2xl px-8 py-4 shadow-lg border-4 border-sky-300" data-grafia="mb"><span class="text-4xl font-black">MB</span></button>
+   <button class="grafia-button bg-gradient-to-br from-indigo-400 to-indigo-500 hover:from-indigo-500 hover:to-indigo-600 text-white rounded-2xl px-8 py-4 shadow-lg border-4 border-indigo-300" data-grafia="mp"><span class="text-4xl font-black">MP</span></button>
+   <button class="grafia-button bg-gradient-to-br from-violet-400 to-violet-500 hover:from-violet-500 hover:to-violet-600 text-white rounded-2xl px-8 py-4 shadow-lg border-4 border-violet-300" data-grafia="mm"><span class="text-4xl font-black">MM</span></button>
+   <button class="grafia-button bg-gradient-to-br from-teal-400 to-teal-500 hover:from-teal-500 hover:to-teal-600 text-white rounded-2xl px-8 py-4 shadow-lg border-4 border-teal-300" data-grafia="mf"><span class="text-4xl font-black">MF</span></button>
+   <button class="grafia-button bg-gradient-to-br from-lime-500 to-lime-600 hover:from-lime-600 hover:to-lime-700 text-white rounded-2xl px-8 py-4 shadow-lg border-4 border-lime-300" data-grafia="n"><span class="text-4xl font-black">N</span></button>
+   <button class="grafia-button bg-gradient-to-br from-emerald-400 to-emerald-500 hover:from-emerald-500 hover:to-emerald-600 text-white rounded-2xl px-8 py-4 shadow-lg border-4 border-emerald-300" data-grafia="nv"><span class="text-4xl font-black">NV</span></button>
+   <button class="grafia-button bg-gradient-to-br from-orange-400 to-orange-500 hover:from-orange-500 hover:to-orange-600 text-white rounded-2xl px-8 py-4 shadow-lg border-4 border-orange-300" data-grafia="nm"><span class="text-4xl font-black">NM</span></button>
+   <button class="grafia-button bg-gradient-to-br from-rose-400 to-rose-500 hover:from-rose-500 hover:to-rose-600 text-white rounded-2xl px-8 py-4 shadow-lg border-4 border-rose-300" data-grafia="nf"><span class="text-4xl font-black">NF</span></button>
+  </div>
+
+  <div class="max-w-2xl mx-auto mb-6">
+   <div class="bg-gradient-to-br from-white to-slate-50 rounded-3xl p-8 shadow-2xl border-4 border-slate-200">
+    <div class="text-center">
+     <div class="text-slate-500 text-sm font-bold uppercase tracking-wider mb-3">Quina és la grafia correcta?</div>
+     <div id="current-word" class="text-5xl md:text-7xl font-black text-slate-800 mb-2 tracking-tight"></div>
+     <div id="word-hint" class="text-slate-400 text-sm font-semibold italic mb-1"></div>
+     <div id="correct-spell" class="text-slate-600 text-base font-bold hidden"> </div>
+    </div>
+   </div>
+  </div>
+  <div id="feedback-message" class="fixed top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 z-50 hidden">
+   <div id="feedback-content" class="bg-white rounded-3xl px-8 py-6 shadow-2xl border-4 text-center">
+    <div id="feedback-icon" class="text-6xl mb-2"></div>
+    <div id="feedback-text" class="text-2xl font-black"></div>
+    <div id="feedback-points" class="text-lg font-bold mt-1"></div>
+   </div>
+  </div>
+ </div>
+
+ <!-- Sèrie completada -->
+ <div id="series-completion" class="hidden fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50">
+  <div class="bg-gradient-to-br from-emerald-50 to-cyan-50 rounded-3xl p-10 text-center shadow-2xl max-w-lg mx-4 border-4 border-emerald-200">
+   <div class="text-7xl mb-4">🎉</div>
+   <h2 class="text-4xl font-black text-transparent bg-clip-text bg-gradient-to-r from-emerald-600 to-cyan-600 mb-3">Sèrie Completada!</h2>
+   <div class="bg-white rounded-2xl p-6 mb-6 shadow-lg">
+    <div class="grid grid-cols-2 gap-4">
+     <div>
+      <div class="text-3xl font-black text-emerald-600"><span id="series-points">0</span></div>
+      <div class="text-xs text-slate-600 font-bold uppercase">Punts</div>
+     </div>
+     <div>
+      <div class="text-3xl font-black text-emerald-600"><span id="series-correct">0</span>/10</div>
+      <div class="text-xs text-slate-600 font-bold uppercase">Encerts</div>
+     </div>
+    </div>
+   </div>
+   <div class="flex gap-3 justify-center">
+    <button id="continue-btn" class="bg-gradient-to-r from-emerald-500 to-cyan-500 hover:from-emerald-600 hover:to-cyan-600 text-white font-bold py-3 px-8 rounded-full shadow-lg transform hover:scale-105 transition-all"> ➜ Continuar (10 més) </button>
+    <button id="finish-practice-btn" class="bg-gradient-to-r from-slate-500 to-slate-600 hover:from-slate-600 hover:to-slate-700 text-white font-bold py-3 px-8 rounded-full shadow-lg transform hover:scale-105 transition-all"> ✓ Acabar </button>
+   </div>
+  </div>
+ </div>
+
+ <!-- Fi competició -->
+ <div id="competition-end" class="hidden fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50">
+  <div class="bg-gradient-to-br from-cyan-50 to-blue-50 rounded-3xl p-10 text-center shadow-2xl max-w-lg mx-4 border-4 border-cyan-200">
+   <div class="text-7xl mb-4">🏁</div>
+   <h2 class="text-4xl font-black text-transparent bg-clip-text bg-gradient-to-r from-cyan-600 to-blue-600 mb-3">Temps Acabat!</h2>
+   <div class="bg-white rounded-2xl p-6 mb-6 shadow-lg">
+    <div class="grid grid-cols-2 gap-4">
+     <div>
+      <div class="text-3xl font-black text-purple-600"><span id="comp-points">0</span></div>
+      <div class="text-xs text-slate-600 font-bold uppercase">Punts Totals</div>
+     </div>
+     <div>
+      <div class="text-3xl font-black text-emerald-600"><span id="comp-correct">0</span></div>
+      <div class="text-xs text-slate-600 font-bold uppercase">Encerts</div>
+     </div>
+     <div>
+      <div class="text-3xl font-black text-pink-600"><span id="comp-streak">0</span></div>
+      <div class="text-xs text-slate-600 font-bold uppercase">Millor Ratxa</div>
+     </div>
+     <div>
+      <div class="text-3xl font-black text-orange-600"><span id="comp-accuracy">0</span>%</div>
+      <div class="text-xs text-slate-600 font-bold uppercase">Precisió</div>
+     </div>
+    </div>
+   </div>
+   <button id="back-from-comp-btn" class="mt-2 text-slate-600 hover:text-slate-800 font-bold underline"> Tornar al menú </button>
+  </div>
+ </div>
+
+</div>
+
+<script>
+// ====== DADES – BLOC B/V ======
+const wordsBV = [
+  // B
+  { word: 'blava',      grafia: 'b' },
+  { word: 'blavor',     grafia: 'b' },
+  { word: 'lloba',      grafia: 'b' },
+  { word: 'llobató',    grafia: 'b' },
+  { word: 'saber',      grafia: 'b' },
+  { word: 'saberut',    grafia: 'b' },
+  { word: 'rebedor',    grafia: 'b' },
+  { word: 'rebut',      grafia: 'b' },
+  { word: 'embolicar',  grafia: 'b' },
+  { word: 'brossa',     grafia: 'b' },
+  { word: 'feble',      grafia: 'b' },
+  { word: 'blanquejar', grafia: 'b' },
+  { word: 'fibra',      grafia: 'b' },
+  { word: 'embenar',    grafia: 'b' },
+  { word: 'rebre',      grafia: 'b' },
+  { word: 'embalat',    grafia: 'b' },
+  { word: 'oblidar',    grafia: 'b' },
+  { word: 'basc',       grafia: 'b' },
+  { word: 'abans',      grafia: 'b' },
+  { word: 'esbrini',    grafia: 'b' },
+  { word: 'mòbil',      grafia: 'b' },
+  { word: 'bé',         grafia: 'b', hint: '(avantatge o salut)', force_hint: true },
+  { word: 'riba',       grafia: 'b' },
+  { word: 'rebentar',   grafia: 'b' },
+  { word: 'biga',       grafia: 'b' },
+  { word: 'bolcar',     grafia: 'b' },
+  // V
+  { word: 'haver',          grafia: 'v' },
+  { word: 'havia',          grafia: 'v' },
+  { word: 'suavitat',       grafia: 'v' },
+  { word: 'suavitzar',      grafia: 'v' },
+  { word: 'divinitat',      grafia: 'v' },
+  { word: 'diví',           grafia: 'v' },
+  { word: 'esclavitud',     grafia: 'v' },
+  { word: 'esclava',        grafia: 'v' },
+  { word: 'devia',          grafia: 'v' },
+  { word: 'devem',          grafia: 'v' },
+  { word: 'tova',           grafia: 'v' },
+  { word: 'estovar',        grafia: 'v' },
+  { word: 'vividor',        grafia: 'v' },
+  { word: 'vivència',       grafia: 'v' },
+  { word: 'arxivar',        grafia: 'v' },
+  { word: 'arxivador',      grafia: 'v' },
+  { word: 'canvi',          grafia: 'v' },
+  { word: 'conveni',        grafia: 'v' },
+  { word: 'enviar',         grafia: 'v' },
+  { word: 'envelat',        grafia: 'v' },
+  { word: 'envair',         grafia: 'v' },
+  { word: 'tramvia',        grafia: 'v' },
+  { word: 'cantava',        grafia: 'v' },
+  { word: 'escoltaves',     grafia: 'v' },
+  { word: 'interposaven',   grafia: 'v' },
+  { word: 'estudiàveu',     grafia: 'v' },
+  { word: 'escorcollàvem',  grafia: 'v' },
+  { word: 'savis',          grafia: 'v' },
+  { word: 'advocat',        grafia: 'v' },
+  { word: 'àvia',           grafia: 'v' },
+  { word: 'queixava',       grafia: 'v' },
+  { word: 'taverna',        grafia: 'v' },
+  { word: 'comproves',      grafia: 'v' },
+  { word: 'aprovaràs',      grafia: 'v' },
+  { word: 'espavilada',     grafia: 'v' },
+  { word: 'escrivint',      grafia: 'v' },
+  { word: 'cavall',         grafia: 'v' },
+  { word: 'govern',         grafia: 'v' },
+  { word: 'travessa',       grafia: 'v' },
+  { word: 'vehicle',        grafia: 'v' },
+];
+
+// ====== DADES – BLOC M/N ======
+const wordsMN = [
+  // MB
+  { word: 'combinació',     grafia: 'mb' },
+  { word: 'rebombori',      grafia: 'mb' },
+  { word: 'embús',          grafia: 'mb' },
+  { word: 'ambaixada',      grafia: 'mb' },
+  { word: 'embalar',        grafia: 'mb' },
+  { word: 'ombra',          grafia: 'mb' },
+  // MP
+  { word: 'ampliar',        grafia: 'mp' },
+  { word: 'complidor',      grafia: 'mp' },
+  { word: 'acampada',       grafia: 'mp' },
+  { word: 'impressionant',  grafia: 'mp' },
+  { word: 'imprudent',      grafia: 'mp' },
+  { word: 'imperfecte',     grafia: 'mp' },
+  { word: 'impacient',      grafia: 'mp' },
+  { word: 'impotència',     grafia: 'mp' },
+  { word: 'empetitir',      grafia: 'mp' },
+  // MM
+  { word: 'commutar',       grafia: 'mm' },
+  { word: 'primmirat',      grafia: 'mm' },
+  { word: 'commoció',       grafia: 'mm' },
+  { word: 'immunitzar',     grafia: 'mm' },
+  { word: 'emmudir',        grafia: 'mm' },
+  { word: 'immortal',       grafia: 'mm' },
+  { word: 'immutable',      grafia: 'mm' },
+  { word: 'immadur',        grafia: 'mm' },
+  { word: 'immaterial',     grafia: 'mm' },
+  { word: 'emmarcar',       grafia: 'mm', hint: '(em- + marcar → MM)', force_hint: true },
+  { word: 'embarcar',       grafia: 'mb', hint: '(em- + barcar → MB)', force_hint: true },
+  { word: 'emmalaltir',     grafia: 'mm' },
+  { word: 'emmordassar',    grafia: 'mm' },
+  // MF
+  { word: 'amfibi',         grafia: 'mf' },
+  { word: 'circumferència', grafia: 'mf' },
+  { word: 'paranimf',       grafia: 'mf' },
+  { word: 'amfitrió',       grafia: 'mf' },
+  { word: 'amfiteatre',     grafia: 'mf' },
+  // NV
+  { word: 'minvar',         grafia: 'nv' },
+  { word: 'convivència',    grafia: 'nv' },
+  { word: 'envà',           grafia: 'nv' },
+  { word: 'convidar',       grafia: 'nv' },
+  { word: 'enveja',         grafia: 'nv' },
+  { word: 'involuntari',    grafia: 'nv' },
+  // NM
+  { word: 'enmig',          grafia: 'nm' },
+  { word: 'flam',           grafia: 'm',  hint: '(consonant final: m)' },
+  // NF
+  { word: 'infermera',      grafia: 'nf' },
+  { word: 'confusió',       grafia: 'nf' },
+  { word: 'confessar',      grafia: 'nf' },
+  { word: 'conferència',    grafia: 'nf' },
+  { word: 'enfilar',        grafia: 'nf' },
+  { word: 'enfarfegar',     grafia: 'nf' },
+  { word: 'enfeinat',       grafia: 'nf' },
+  { word: 'infal·lible',    grafia: 'nf' },
+  { word: 'infeliç',        grafia: 'nf' },
+  { word: 'intolerància',   grafia: 'n',  hint: '(n davant t)' },
+  { word: 'infidel',        grafia: 'nf' },
+  { word: 'infinit',        grafia: 'nf' },
+  { word: 'enfangar',       grafia: 'nf' },
+  { word: 'enfosquir',      grafia: 'nf' },
+  { word: 'enfonsar',       grafia: 'nf' },
+];
+
+// ====== ESTAT ======
+let currentBloc = null; // 'bv' | 'mn'
+let wordsData = [];
+let currentMode = null;
+let points = 0, correctCount = 0, errorCount = 0;
+let streak = 0, bestStreak = 0;
+let currentWordIndex = 0, currentSeriesWords = 0;
+let shuffledWords = [], currentWord = null;
+const wordsPerSeries = 10;
+let showHints = JSON.parse(localStorage.getItem('show_hints_u3') ?? 'false');
+let timerInterval = null, timeRemaining = 120, isGameActive = false;
+
+// ====== HELPERS ======
+function shuffleArray(a){ const s=[...a]; for(let i=s.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1)); [s[i],s[j]]=[s[j],s[i]];} return s; }
+function showScreen(id){ ['bloc-selector','main-menu','game-screen','series-completion','competition-end'].forEach(x=>{ const el=document.getElementById(x); if(el){el.classList.add('hidden');} }); const target=document.getElementById(id); if(target) target.classList.remove('hidden'); }
+
+// Construeix el wordsData del bloc triat i afegeix hints automàtics
+function buildWordsData(bloc){
+  let data = bloc === 'bv' ? [...wordsBV] : [...wordsMN];
+
+  if (bloc === 'mn') {
+    // Hints automàtics per prefixos
+    data.forEach(w => {
+      if (!w.hint) {
+        if (w.grafia === 'mb' && w.word.startsWith('em')) w.hint = '(em- + b)';
+        else if (w.grafia === 'mm' && w.word.startsWith('em')) w.hint = '(em- + m)';
+        else if (w.grafia === 'mm' && w.word.startsWith('imm')) w.hint = '(in- + m)';
+        else if (w.grafia === 'nv' && (w.word.startsWith('en') || w.word.startsWith('con') || w.word.startsWith('inv') || w.word.startsWith('min') || w.word.startsWith('conv'))) w.hint = '(n + v)';
+        else if (w.grafia === 'nf' && (w.word.startsWith('en') || w.word.startsWith('in') || w.word.startsWith('con'))) w.hint = '(n + f)';
+        else if (w.grafia === 'mp' && (w.word.startsWith('im') || w.word.startsWith('em') || w.word.startsWith('am') || w.word.startsWith('com') || w.word.startsWith('ac'))) w.hint = '(m + p)';
+        else if (w.grafia === 'mf') w.hint = '(m + f)';
+        else if (w.grafia === 'nm' && w.word.startsWith('en')) w.hint = '(en- + m)';
+      }
+    });
+  }
+  return data;
+}
+
+// ====== FUNCIONS DE JOC ======
+function startPracticeMode(){
+  currentMode='practice'; resetGameState();
+  shuffledWords = shuffleArray([...wordsData]);
+  document.getElementById('mode-indicator').textContent='📚 Mode Pràctica';
+  document.getElementById('timer-container').classList.add('hidden');
+  document.getElementById('round-display').classList.remove('hidden');
+  showScreen('game-screen');
+  showBlocButtons();
+  showNextWord();
+}
+
+function startCompetitionMode(){
+  currentMode='competition'; resetGameState();
+  shuffledWords = shuffleArray([...wordsData]);
+  timeRemaining=120; isGameActive=true;
+  document.getElementById('mode-indicator').textContent='⏱️ Mode Competició';
+  document.getElementById('timer-container').classList.remove('hidden');
+  document.getElementById('round-display').classList.remove('hidden');
+  showScreen('game-screen');
+  showBlocButtons();
+  startTimer(); showNextWord();
+}
+
+function showBlocButtons(){
+  document.getElementById('buttons-bv').classList.add('hidden');
+  document.getElementById('buttons-mn').classList.add('hidden');
+  if (currentBloc === 'bv') document.getElementById('buttons-bv').classList.remove('hidden');
+  else document.getElementById('buttons-mn').classList.remove('hidden');
+}
+
+function startTimer(){ updateTimerDisplay(); timerInterval=setInterval(()=>{ if(!isGameActive){clearInterval(timerInterval);return;} timeRemaining--; updateTimerDisplay(); if(timeRemaining<=0){ endCompetition(); } },1000); }
+function updateTimerDisplay(){ const m=Math.floor(timeRemaining/60), s=timeRemaining%60; document.getElementById('timer').textContent=`${m}:${s.toString().padStart(2,'0')}`; }
+function endCompetition(){ isGameActive=false; clearInterval(timerInterval); const total=correctCount+errorCount, acc= total>0? Math.round((correctCount/total)*100):0; document.getElementById('comp-points').textContent=points; document.getElementById('comp-correct').textContent=correctCount; document.getElementById('comp-streak').textContent=bestStreak; document.getElementById('comp-accuracy').textContent=acc; document.getElementById('competition-end').classList.remove('hidden'); }
+function resetGameState(){ points=0; correctCount=0; errorCount=0; streak=0; bestStreak=0; currentWordIndex=0; currentSeriesWords=0; document.getElementById('points').textContent='0'; document.getElementById('correct-count').textContent='0'; document.getElementById('streak').textContent='0'; document.getElementById('words-completed').textContent='0'; document.getElementById('progress-bar').style.width='0%'; }
+
+function showNextWord(){
+  if (currentMode==='practice' && currentSeriesWords>=wordsPerSeries){ showSeriesCompletion(); return; }
+  if (currentWordIndex>=shuffledWords.length){ shuffledWords=shuffleArray([...wordsData]); currentWordIndex=0; }
+  currentWord=shuffledWords[currentWordIndex];
+  const wordDisplay=document.getElementById('current-word');
+  let displayWord=currentWord.word;
+
+  // Substitueix la grafia per _
+  const grafiaMap = {
+    'b': /b/i, 'v': /v/i, 'mb': /mb/i, 'mv': /mv/i,
+    'nv': /nv/i, 'mm': /mm/i, 'nm': /nm/i,
+    'mp': /mp/i, 'mf': /mf/i, 'nf': /nf/i,
+    'm': /m/i,  'n': /n/i
+  };
+  const regex = grafiaMap[currentWord.grafia];
+  if (regex) displayWord = displayWord.replace(regex, '_');
+
+  const hintEl=document.getElementById('word-hint');
+  if (currentWord.hint && (currentWord.force_hint || (showHints && currentMode==='practice'))){
+    hintEl.textContent=currentWord.hint; hintEl.classList.remove('hidden');
+  } else { hintEl.textContent=''; hintEl.classList.add('hidden'); }
+
+  const cs=document.getElementById('correct-spell'); cs.textContent=''; cs.classList.add('hidden');
+  wordDisplay.textContent=displayWord; wordDisplay.style.animation='none'; setTimeout(()=>{ wordDisplay.style.animation='fadeIn 0.5s ease'; },10);
+  if (currentMode==='practice'){ document.getElementById('words-completed').textContent=currentSeriesWords; document.getElementById('progress-bar').style.width=(currentSeriesWords/wordsPerSeries*100)+'%'; }
+  else { document.getElementById('words-completed').textContent=correctCount; document.getElementById('progress-bar').style.width='100%'; }
+}
+
+function handleAnswer(sel){
+  const ok=sel===currentWord.grafia;
+  if (ok){
+    streak++; bestStreak=Math.max(bestStreak,streak);
+    let pts=10; if(streak>=5) pts=20; if(streak>=10) pts=30;
+    points+=pts; correctCount++;
+    document.getElementById('points').textContent=points;
+    document.getElementById('correct-count').textContent=correctCount;
+    document.getElementById('streak').textContent=streak;
+    showFeedback(true, pts);
+  } else {
+    errorCount++; streak=0; document.getElementById('streak').textContent=streak; showFeedback(false, 0);
+  }
+  const cs=document.getElementById('correct-spell');
+  cs.textContent=currentWord.word; cs.classList.remove('hidden');
+  setTimeout(()=>{ cs.classList.add('hidden'); }, 2000);
+  currentWordIndex++; currentSeriesWords++;
+  setTimeout(showNextWord, 2000);
+}
+
+function showSeriesCompletion(){ isGameActive=false; document.getElementById('series-points').textContent=points; document.getElementById('series-correct').textContent=correctCount; document.getElementById('series-completion').classList.remove('hidden'); }
+function continueNextSeries(){ currentSeriesWords=0; isGameActive=true; document.getElementById('series-completion').classList.add('hidden'); document.getElementById('words-completed').textContent='0'; document.getElementById('progress-bar').style.width='0%'; showNextWord(); }
+function showFeedback(isCorrect, pts){
+  const fb=document.getElementById('feedback-message'); const icon=document.getElementById('feedback-icon'); const text=document.getElementById('feedback-text'); const ptsText=document.getElementById('feedback-points'); const content=document.getElementById('feedback-content');
+  if(isCorrect){ icon.textContent='✓'; text.textContent='Correcte!'; text.style.color='#10b981'; content.style.borderColor='#10b981'; ptsText.textContent='+'+pts+' punts'; ptsText.style.color='#8b5cf6'; if(streak>=5) text.textContent='🔥 Increïble!'; if(streak>=10) text.textContent='⚡ Imparable!'; }
+  else { icon.textContent='✗'; text.textContent='Incorrecte'; text.style.color='#ef4444'; content.style.borderColor='#ef4444'; ptsText.textContent='Correcte: '+currentWord.grafia.toUpperCase(); ptsText.style.color='#64748b'; }
+  fb.classList.remove('hidden'); fb.style.animation='fadeIn 0.3s ease'; setTimeout(()=>fb.classList.add('hidden'), 1200);
+}
+
+function setupGrafiaButtons(){
+  document.querySelectorAll('.grafia-button').forEach(btn=>{
+    btn.addEventListener('click',()=>{ if(!currentWord || !isGameActive) return; handleAnswer(btn.dataset.grafia); });
+  });
+}
+
+// ====== LISTENERS ======
+document.getElementById('select-bv-btn').addEventListener('click', ()=>{
+  currentBloc='bv';
+  wordsData = buildWordsData('bv');
+  document.getElementById('bloc-subtitle').textContent='Bloc B / V';
+  showScreen('main-menu');
+});
+
+document.getElementById('select-mn-btn').addEventListener('click', ()=>{
+  currentBloc='mn';
+  wordsData = buildWordsData('mn');
+  document.getElementById('bloc-subtitle').textContent='Bloc M / N (M · MB · MP · MM · MF · N · NV · NM · NF)';
+  showScreen('main-menu');
+});
+
+document.getElementById('back-to-bloc-btn').addEventListener('click', ()=>{ showScreen('bloc-selector'); });
+
+document.getElementById('practice-mode-btn').addEventListener('click', ()=>{ isGameActive=true; startPracticeMode(); });
+document.getElementById('competition-mode-btn').addEventListener('click', ()=>{ isGameActive=true; startCompetitionMode(); });
+document.getElementById('back-to-menu-btn').addEventListener('click', ()=>{ isGameActive=false; clearInterval(timerInterval); showScreen('main-menu'); });
+document.getElementById('continue-btn').addEventListener('click', continueNextSeries);
+document.getElementById('finish-practice-btn').addEventListener('click', ()=>{ document.getElementById('series-completion').classList.add('hidden'); showScreen('main-menu'); });
+document.getElementById('back-from-comp-btn').addEventListener('click', ()=>{ document.getElementById('competition-end').classList.add('hidden'); showScreen('main-menu'); });
+
+window.addEventListener('DOMContentLoaded', ()=>{
+  const t=document.getElementById('toggle-hints');
+  if(t){ t.checked=showHints; t.addEventListener('change', e=>{ showHints=!!e.target.checked; localStorage.setItem('show_hints_u3', JSON.stringify(showHints)); }); }
+  setupGrafiaButtons();
+  showScreen('bloc-selector');
+});
+
+window.addEventListener('keydown', ev=>{
+  if(ev.key.toLowerCase()==='h' && currentMode==='practice'){
+    showHints=!showHints; localStorage.setItem('show_hints_u3', JSON.stringify(showHints));
+    const t=document.getElementById('toggle-hints'); if(t) t.checked=showHints;
+  }
+});
+</script>
+
+
+
+      <script>
+        (function() {
+          // The root element's background fills the whole page. As in CSS,
+          // the body's background is used when the root element has none.
+          function getPageBackgroundColor() {
+            var docStyle = window.getComputedStyle(document.documentElement);
+            var color = docStyle.backgroundColor;
+            if ((color === 'rgba(0, 0, 0, 0)' || color === 'transparent') &&
+                docStyle.backgroundImage === 'none' && document.body) {
+              color = window.getComputedStyle(document.body).backgroundColor;
+            }
+            return color || '';
+          }
+
+          var lastReportedColor = '';
+          function reportBackgroundColor() {
+            try {
+              var color = getPageBackgroundColor();
+              if (color === lastReportedColor) return;
+              lastReportedColor = color;
+              window.parent.postMessage({
+                type: 'ATARI_CODE_EMBED_BACKGROUND_COLOR',
+                backgroundColor: color
+              }, '*');
+            } catch (e) {}
+          }
+
+          // The page background usually changes through an attribute on html
+          // or body (for example a theme class), a style sheet in head, or the
+          // system color scheme.
+          if (typeof MutationObserver !== 'undefined') {
+            var observer = new MutationObserver(reportBackgroundColor);
+            observer.observe(document.documentElement, {attributes: true});
+            if (document.body) {
+              observer.observe(document.body, {attributes: true});
+            }
+            if (document.head) {
+              observer.observe(document.head, {
+                attributes: true,
+                childList: true,
+                subtree: true,
+                characterData: true
+              });
+            }
+          }
+          var colorSchemeQuery =
+              window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)');
+          if (colorSchemeQuery && colorSchemeQuery.addEventListener) {
+            colorSchemeQuery.addEventListener('change', reportBackgroundColor);
+          }
+          window.addEventListener('load', reportBackgroundColor);
+          window.addEventListener('transitionend', reportBackgroundColor);
+          window.addEventListener('animationend', reportBackgroundColor);
+          reportBackgroundColor();
+        })();
+      </script>
+    </body></html>

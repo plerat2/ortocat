@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Diftongs i hiats – Activitats</title>
+<style>
+  :root{
+    --color-fons:#f7f9fc;
+    --color-text:#1f2937;
+    --color-tema1:#2563eb;
+    --color-tema2:#059669;
+    --color-tema3:#d97706;
+    --color-boton:#111827;
+    --color-boton-hover:#374151;
+    --borrada:#e5e7eb;
+  }
+  *{box-sizing:border-box}
+  body{font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;margin:0;background:var(--color-fons);color:var(--color-text);line-height:1.5}
+  .contenidor{max-width:900px;margin:0 auto;padding:2rem 1rem}
+  header{text-align:center;margin-bottom:3rem}
+  h1{font-size:2rem;margin:0 0 .5rem;color:#111827}
+  .subtitol{color:#4b5563;font-size:1.1rem;margin:0}
+  .activitat{background:#fff;border:1px solid var(--borrada);border-radius:16px;padding:1.5rem;margin-bottom:2.5rem}
+  h2.titol-act{font-size:1.35rem;margin:0 0 1rem;padding-left:.75rem;border-left:5px solid #9ca3af;color:#111827}
+  .paraula{font-size:2rem;font-weight:700;margin:1rem 0;text-align:center;color:#111827}
+  .botons{display:flex;gap:.8rem;justify-content:center;flex-wrap:wrap;margin-bottom:1rem}
+  button{background:var(--color-boton);color:#fff;border:none;padding:.7rem 1.4rem;border-radius:10px;font-weight:600;cursor:pointer;font-size:1rem}
+  button:hover{background:var(--color-boton-hover)}
+  button.seleccionat{opacity:.7;filter:saturate(0.5)}
+  .feedback{margin-top:1rem;padding:1rem;border-radius:10px;text-align:center;font-weight:600;display:none}
+  .feedback.ok{background:#dcfce7;color:#166534;border:1px solid #86efac}
+  .feedback.err{background:#fee2e2;color:#991b1b;border:1px solid #fecaca}
+  .puntuacio{text-align:center;font-size:1.1rem;margin-top:1rem;color:#4b5563}
+  .reset{margin-top:1rem;text-align:center}
+  .reset button{background:#6b7280;padding:.5rem 1.2rem;font-size:.9rem}
+  .avertiment{background:#fef3c7;border:1px solid #f59e0b;color:#92400e;padding:1rem 1.5rem;border-radius:8px;margin-bottom:2rem}
+  peu{text-align:center;padding:2rem 1rem;color:#6b7280;font-size:.9rem;border-top:1px solid var(--borrada)}
+</style>
+</head>
+<body>
+<div class="contenidor">
+<header>
+<h1>Diftongs i hiats</h1>
+<p class="subtitol">Activitats de l'Unitat 1: diftongs, hiats i tipus de diftongs (creixents i decreixents).</p>
+</header>
+
+<div class="avertiment">
+<strong>Nivells:</strong> Diftong o hiat = inici · Creixent o decreixent = avançat.
+</div>
+
+<!-- ACTIVITAT 1: DIFTONG O HIAT (inici) -->
+<section class="activitat" id="act-diftong-hiat">
+<h2 class="titol-act" style="border-left-color:var(--color-tema1)">1. Diftong o hiat? (pràctica inicial)</h2>
+<div class="paraula" id="paraula-dh"></div>
+<div class="botons">
+<button data-r="diftong" onclick="resposta('dh','diftong',this)">Diftong</button>
+<button data-r="hiat" onclick="resposta('dh','hiat',this)">Hiat</button>
+</div>
+<div class="feedback" id="fb-dh"></div>
+<div class="puntuacio" id="punts-dh">Punts: 0 · Encerts: 0 · Errors: 0</div>
+<div class="reset"><button onclick="reinici('dh')">Reiniciar activitat</button></div>
+</section>
+
+<!-- ACTIVITAT 2: DIFTONG O HIAT (dossier) -->
+<section class="activitat" id="act-dossier">
+<h2 class="titol-act" style="border-left-color:var(--color-tema1)">2. Diftong o hiat? (dossier · 48 paraules)</h2>
+<div class="paraula" id="paraula-dos"></div>
+<div class="botons">
+<button data-r="diftong" onclick="resposta('dos','diftong',this)">Diftong</button>
+<button data-r="hiat" onclick="resposta('dos','hiat',this)">Hiat</button>
+</div>
+<div class="feedback" id="fb-dos"></div>
+<div class="puntuacio" id="punts-dos">Punts: 0 · Encerts: 0 · Errors: 0</div>
+<div class="reset"><button onclick="reinici('dos')">Reiniciar activitat</button></div>
+</section>
+
+<!-- ACTIVITAT 3: CREIXENT O DECREIXENT -->
+<section class="activitat" id="act-tipus">
+<h2 class="titol-act" style="border-left-color:var(--color-tema2)">3. Creixent o decreixent? (tipus de diftongs)</h2>
+<div class="paraula" id="paraula-tipus"></div>
+<div class="botons">
+<button data-r="creixent" onclick="resposta('tipus','creixent',this)">Creixent</button>
+<button data-r="decreixent" onclick="resposta('tipus','decreixent',this)">Decreixent</button>
+</div>
+<div class="feedback" id="fb-tipus"></div>
+<div class="puntuacio" id="punts-tipus">Punts: 0 · Encerts: 0 · Errors: 0</div>
+<div class="reset"><button onclick="reinici('tipus')">Reiniciar activitat</button></div>
+</section>
+
+</div>
+<footer class="peu">
+Activitats d'ortografia: diftongs i hiats.
+</footer>
+
+<script>
+const DIFTONG_HIAT_BASE = [
+"qüestió","seqüència","lingüístic","guant","quota","quaranta","viatjar","quotidià","piragües","llengua",
+"enguany","estiu","obliqües","precaució","paisatge","pauta","reina","cua","créixer","fauna","lleu",
+"Aina","Índia","estàtua","paciència","buidar","diari","ortografia","història","migdia"
+];
+
+const DIFTONG_HIAT_DOSSIER = [
+{word:"pua",ans:"hiat"},{word:"lliure",ans:"diftong"},{word:"nou",ans:"diftong"},{word:"hiena",ans:"diftong"},
+{word:"pingüí",ans:"diftong"},{word:"peu",ans:"diftong"},{word:"seure",ans:"diftong"},{word:"pou",ans:"diftong"},
+{word:"gaire",ans:"diftong"},{word:"viure",ans:"diftong"},{word:"país",ans:"hiat"},{word:"aigua",ans:"diftong"},
+{word:"quatre",ans:"diftong"},{word:"caure",ans:"diftong"},{word:"gàbia",ans:"hiat"},{word:"remei",ans:"diftong"},
+{word:"quota",ans:"diftong"},{word:"qüestió",ans:"diftong"},{word:"zoo",ans:"hiat"},{word:"vídeo",ans:"hiat"},
+{word:"iode",ans:"diftong"},{word:"guardar",ans:"diftong"},{word:"graella",ans:"hiat"},{word:"juliol",ans:"hiat"},
+{word:"treure",ans:"diftong"},{word:"Itàlia",ans:"hiat"},{word:"ciència",ans:"hiat"},{word:"aeri",ans:"hiat"},
+{word:"iogurt",ans:"diftong"},{word:"aquàtic",ans:"diftong"},{word:"paraula",ans:"diftong"},{word:"adeu",ans:"diftong"},
+{word:"fauna",ans:"diftong"},{word:"tecnologia",ans:"hiat"},{word:"truita",ans:"diftong"},{word:"xiulet",ans:"diftong"},
+{word:"noi",ans:"diftong"},{word:"Ucraïna",ans:"hiat"},{word:"jeure",ans:"diftong"},{word:"boira",ans:"diftong"},
+{word:"coala",ans:"hiat"},{word:"pau",ans:"diftong"},{word:"dues",ans:"hiat"},{word:"paella",ans:"hiat"},
+{word:"suar",ans:"hiat"},{word:"feina",ans:"diftong"},{word:"aire",ans:"diftong"}
+];
+
+const TIPUS_DIFTONG = [
+{word:"gaiato",ans:"creixent"},{word:"guixaire",ans:"decreixent"},{word:"coure",ans:"decreixent"},{word:"mouen",ans:"creixent"},
+{word:"qualsevol",ans:"creixent"},{word:"Laia",ans:"creixent"},{word:"iaia",ans:"creixent"},{word:"gual",ans:"creixent"},
+{word:"cuina",ans:"decreixent"},{word:"aquós",ans:"creixent"},{word:"piular",ans:"decreixent"},{word:"vuitanta",ans:"decreixent"},
+{word:"quadern",ans:"creixent"},{word:"fèiem",ans:"creixent"},{word:"estiu",ans:"decreixent"},{word:"iarda",ans:"creixent"},
+{word:"noia",ans:"creixent"},{word:"Aina",ans:"decreixent"},{word:"ien",ans:"creixent"},{word:"següent",ans:"creixent"},
+{word:"creuer",ans:"creixent"},{word:"quotidià",ans:"creixent"},{word:"ioga",ans:"creixent"},{word:"quadrat",ans:"creixent"},
+{word:"quaranta",ans:"creixent"},{word:"guanyar",ans:"creixent"},{word:"mai",ans:"decreixent"},{word:"sou",ans:"decreixent"},
+{word:"dijous",ans:"decreixent"},{word:"eqüestre",ans:"creixent"},{word:"eina",ans:"decreixent"},{word:"deure",ans:"decreixent"},
+{word:"lingüista",ans:"creixent"},{word:"neula",ans:"decreixent"},{word:"diuen",ans:"creixent"},{word:"espai",ans:"decreixent"},
+{word:"eloqüent",ans:"creixent"},{word:"llengua",ans:"creixent"},{word:"creuar",ans:"creixent"},{word:"pau",ans:"decreixent"},
+{word:"freqüent",ans:"creixent"},{word:"treis",ans:"decreixent"},{word:"ungüent",ans:"creixent"},{word:"escaire",ans:"decreixent"},
+{word:"guàtlera",ans:"creixent"},{word:"aire",ans:"decreixent"},{word:"boira",ans:"decreixent"}
+];
+
+const ESTATS = {
+ dh:{data:DIFTONG_HIAT_BASE.map(w=>({word:w,ans:null})),idx:0,pts:0,ok:0,err:0},
+ dos:{data:DIFTONG_HIAT_DOSSIER,idx:0,pts:0,ok:0,err:0},
+ tipus:{data:TIPUS_DIFTONG,idx:0,pts:0,ok:0,err:0}
+};
+
+function init(clau){
+const est=ESTATS[clau];
+est.data=shuffle(est.data); est.idx=0; est.pts=0; est.ok=0; est.err=0;
+mostraParaula(clau); actualitzaPunts(clau);
+}
+
+function mostraParaula(clau){
+const est=ESTATS[clau];
+if(est.idx>=est.data.length){document.getElementById('paraula-'+clau).textContent='Activitat completa!';document.getElementById('paraula-'+clau).style.color='#6b7280';return;}
+document.getElementById('paraula-'+clau).textContent=est.data[est.idx].word;
+document.getElementById('fb-'+clau).style.display='none';
+document.querySelectorAll('#act-'+clau+' button').forEach(b=>b.classList.remove('seleccionat'));
+}
+
+function resposta(clau,resposta,boto){
+const est=ESTATS[clau];
+if(est.idx>=est.data.length)return;
+const correcte=est.data[est.idx].ans;
+const fb=document.getElementById('fb-'+clau);
+const puntsEl=document.getElementById('punts-'+clau);
+document.querySelectorAll('#act-'+clau+' button').forEach(b=>b.classList.remove('seleccionat'));
+boto.classList.add('seleccionat');
+if(resposta===correcte){
+fb.textContent='✓ Correcte: "'+est.data[est.idx].word+'" és '+correcte+'.';
+fb.className='feedback ok';
+est.pts+=10; est.ok++;
+} else {
+fb.textContent='✗ Incorrecte: "'+est.data[est.idx].word+'" és '+correcte+', no '+resposta+'.';
+fb.className='feedback err';
+est.err++;
+}
+fb.style.display='block';
+est.idx++;
+setTimeout(()=>{mostraParaula(clau);actualitzaPunts(clau);},1800);
+}
+
+function actualitzaPunts(clau){
+const est=ESTATS[clau];
+document.getElementById('punts-'+clau).textContent='Punts: '+est.pts+' · Encerts: '+est.ok+' · Errors: '+est.err;
+}
+
+function reinici(clau){init(clau);}
+
+function shuffle(a){const s=[...a];for(let i=s.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[s[i],s[j]]=[s[j],s[i]]}return s;}
+
+init('dh');
+init('dos');
+init('tipus');
+</script>
+</body>
+</html>

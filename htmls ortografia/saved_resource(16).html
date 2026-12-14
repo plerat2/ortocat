@@ -1,0 +1,3273 @@
+
+<!-- saved from url=(0260)https://1531601224-atari-embeds.googleusercontent.com/embeds/b7d7fb95bf528d1f5c39aace1dd829b8/inner-frame-minified.html?jsh=m%3B%2F_%2Fscs%2Fabc-static%2F_%2Fjs%2Fk%3Dgapi.lb.ca.9sZaketJJwY.O%2Fd%3D1%2Frs%3DAHpOoo_Q1os3Eg4K2AEM2fgqCXaBa_pquQ%2Fm%3D__features__ -->
+<html lang="ca"><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8"><!--<base href="https://1531601224-atari-embeds.googleusercontent.com/embeds/b7d7fb95bf528d1f5c39aace1dd829b8/inner-frame-minified.html?jsh=m%3B%2F_%2Fscs%2Fabc-static%2F_%2Fjs%2Fk%3Dgapi.lb.ca.9sZaketJJwY.O%2Fd%3D1%2Frs%3DAHpOoo_Q1os3Eg4K2AEM2fgqCXaBa_pquQ%2Fm%3D__features__" target="_blank">--><base href="." target="_blank">
+      <script>
+        (function() {
+          if (window.__atariInitRender) {
+            window.__atariInitRender(false);
+            return;
+          }
+          var isLiquid = false;
+          var guardsInstalled = false;
+          var LOCAL_DOWNLOAD_URL_RE = /^(?:blob|data):/i;
+          var PROTOCOL_RELATIVE_RE = /^[\/\\]{2}/;
+          var FORBIDDEN_TAG_RE = /^(?:iframe|frame|object|embed)$/i;
+          var XLINK_NS = 'http://www.w3.org/1999/xlink';
+          var origPreventDefault = Event.prototype.preventDefault;
+          var origStopPropagation = Event.prototype.stopPropagation;
+          var origStopImmediatePropagation =
+              Event.prototype.stopImmediatePropagation;
+          var origAddEventListener = EventTarget.prototype.addEventListener;
+          var origRemoveEventListener =
+              EventTarget.prototype.removeEventListener;
+          var origWindowStop = window.stop ? window.stop.bind(window) : null;
+          var origElementRemove = Element.prototype.remove;
+          var origGetAttribute = Element.prototype.getAttribute;
+          var origGetAttributeNS = Element.prototype.getAttributeNS;
+          var origHasAttribute = Element.prototype.hasAttribute;
+          var origHasAttributeNS = Element.prototype.hasAttributeNS;
+          var origSetAttribute = Element.prototype.setAttribute;
+          var origSetAttributeNS = Element.prototype.setAttributeNS;
+          var origSetAttributeNode = Element.prototype.setAttributeNode;
+          var origSetAttributeNodeNS = Element.prototype.setAttributeNodeNS;
+          var origRemoveAttribute = Element.prototype.removeAttribute;
+          var origRemoveAttributeNS = Element.prototype.removeAttributeNS;
+          var origComposedPath = Event.prototype.composedPath;
+          var origCreateElement = Document.prototype.createElement;
+          var origCreateElementNS = Document.prototype.createElementNS;
+          var validatingEvents =
+              typeof WeakSet !== 'undefined' ? new WeakSet() : null;
+          var activeDeferredListeners = null;
+          var inProgrammaticClick = 0;
+
+          function isLinkElement(el) {
+            var tag = el && el.tagName && el.tagName.toLowerCase();
+            return tag === 'a' || tag === 'area';
+          }
+
+          function hasLinkHref(link) {
+            return origHasAttribute.call(link, 'href') ||
+                origHasAttributeNS.call(link, XLINK_NS, 'href');
+          }
+
+          // Returns the href of an HTML or SVG link, which may only have the
+          // legacy xlink:href attribute.
+          function getLinkHref(link) {
+            return origGetAttribute.call(link, 'href') ||
+                origGetAttributeNS.call(link, XLINK_NS, 'href');
+          }
+
+          function removeLinkHref(link) {
+            origRemoveAttribute.call(link, 'href');
+            origRemoveAttributeNS.call(link, XLINK_NS, 'href');
+          }
+
+          // Returns whether the link downloads a file that the app created,
+          // which doesn't send data to other sites.
+          function isLocalDownloadLink(link, href) {
+            return origHasAttribute.call(link, 'download') &&
+                LOCAL_DOWNLOAD_URL_RE.test(href);
+          }
+
+          function isRefreshValue(val) {
+            return String(val || '').trim().toLowerCase() === 'refresh';
+          }
+
+          function purgeMetaRefresh(root) {
+            if (!root || !root.querySelectorAll) return;
+            var metas = root.querySelectorAll('meta[http-equiv]');
+            for (var i = 0; i < metas.length; i++) {
+              if (isRefreshValue(
+                  origGetAttribute.call(metas[i], 'http-equiv'))) {
+                origElementRemove.call(metas[i]);
+              }
+            }
+            var frames = root.querySelectorAll('iframe, frame, object, embed');
+            for (var j = 0; j < frames.length; j++) {
+              origElementRemove.call(frames[j]);
+            }
+          }
+
+          function getParentOrHost(node) {
+            if (!node) return null;
+            if (node.parentElement) return node.parentElement;
+            var parent = node.parentNode;
+            return parent && parent.host ? parent.host : null;
+          }
+
+          function findLinkFromNode(startNode, requireHref) {
+            var el = startNode;
+            while (el && el !== document) {
+              if (isLinkElement(el) && (!requireHref || hasLinkHref(el))) {
+                return el;
+              }
+              el = getParentOrHost(el);
+            }
+            return null;
+          }
+
+          function findLinkFromEvent(e) {
+            if (origComposedPath) {
+              try {
+                var path = origComposedPath.call(e);
+                for (var i = 0; i < path.length; i++) {
+                  var node = path[i];
+                  if (isLinkElement(node) && hasLinkHref(node)) {
+                    return node;
+                  }
+                }
+              } catch (err) {}
+            }
+            return findLinkFromNode(e.target, true);
+          }
+
+          // Keeps the app from opening popups, navigating its frame, and
+          // adding meta refresh tags. document.open() keeps the window, its
+          // prototypes, and the document, so these are installed once per
+          // frame rather than on every render.
+          function installNavigationGuards() {
+            try {
+              Object.defineProperty(window, 'open', {
+                value: function() {
+                  return null;
+                },
+                writable: false,
+                configurable: false
+              });
+            } catch (err) {
+              window.open = function() {
+                return null;
+              };
+            }
+            if (window.navigation && window.navigation.addEventListener) {
+              origAddEventListener.call(
+                  window.navigation, 'navigate', function(e) {
+                    if (!e.cancelable || e.destination.sameDocument) return;
+                    if (e.downloadRequest !== null &&
+                        LOCAL_DOWNLOAD_URL_RE.test(e.destination.url)) {
+                      return;
+                    }
+                    origPreventDefault.call(e);
+                  }, true);
+            }
+            var iframeWinDesc = typeof HTMLIFrameElement !== 'undefined' &&
+                Object.getOwnPropertyDescriptor(
+                    HTMLIFrameElement.prototype, 'contentWindow');
+            if (iframeWinDesc && iframeWinDesc.get) {
+              Object.defineProperty(
+                  HTMLIFrameElement.prototype, 'contentWindow', {
+                    get: function() {
+                      return null;
+                    },
+                    configurable: false,
+                    enumerable: true
+                  });
+            }
+            var iframeDocDesc = typeof HTMLIFrameElement !== 'undefined' &&
+                Object.getOwnPropertyDescriptor(
+                    HTMLIFrameElement.prototype, 'contentDocument');
+            if (iframeDocDesc && iframeDocDesc.get) {
+              Object.defineProperty(
+                  HTMLIFrameElement.prototype, 'contentDocument', {
+                    get: function() {
+                      return null;
+                    },
+                    configurable: false,
+                    enumerable: true
+                  });
+            }
+            Document.prototype.createElement = function(tagName, options) {
+              if (FORBIDDEN_TAG_RE.test(String(tagName || ''))) {
+                return origCreateElement.call(this, 'div', options);
+              }
+              return origCreateElement.apply(this, arguments);
+            };
+            if (origCreateElementNS) {
+              Document.prototype.createElementNS = function(ns, qName, opts) {
+                var local = String(qName || '').split(':').pop();
+                if (FORBIDDEN_TAG_RE.test(local)) {
+                  return origCreateElement.call(this, 'div');
+                }
+                return origCreateElementNS.apply(this, arguments);
+              };
+            }
+            var origClick = HTMLElement.prototype.click;
+            HTMLElement.prototype.click = function() {
+              var link = findLinkFromNode(this, true);
+              if (link) {
+                var clickHref = (getLinkHref(link) || '').trim();
+                if (!clickHref.startsWith('#') &&
+                    !isLocalDownloadLink(link, clickHref)) {
+                  return;
+                }
+              }
+              inProgrammaticClick++;
+              try {
+                return origClick.apply(this, arguments);
+              } finally {
+                inProgrammaticClick--;
+              }
+            };
+            function isMetaRefreshAttr(el, name, value) {
+              return el && el.tagName &&
+                  el.tagName.toLowerCase() === 'meta' &&
+                  String(name || '').trim().toLowerCase() === 'http-equiv' &&
+                  isRefreshValue(value);
+            }
+            function validateIfActiveLink(el) {
+              if (!activeDeferredListeners || !isLinkElement(el) ||
+                  !hasLinkHref(el)) {
+                return;
+              }
+              var curHref = (getLinkHref(el) || '').trim();
+              if (!curHref.startsWith('#')) {
+                handleLiquidExternalLink(
+                    activeDeferredListeners.event, el, curHref,
+                    activeDeferredListeners.programmatic);
+              }
+            }
+            Element.prototype.setAttribute = function(name, value) {
+              if (isMetaRefreshAttr(this, name, value)) {
+                origElementRemove.call(this);
+                return;
+              }
+              var res = origSetAttribute.apply(this, arguments);
+              if (String(name || '').toLowerCase() === 'href') {
+                validateIfActiveLink(this);
+              }
+              return res;
+            };
+            if (origSetAttributeNS) {
+              Element.prototype.setAttributeNS = function(ns, name, value) {
+                var local = String(name || '');
+                if (local.includes(':')) local = local.split(':').pop();
+                if (isMetaRefreshAttr(this, local, value)) {
+                  origElementRemove.call(this);
+                  return;
+                }
+                var res = origSetAttributeNS.apply(this, arguments);
+                if (local.toLowerCase() === 'href') {
+                  validateIfActiveLink(this);
+                }
+                return res;
+              };
+            }
+            if (origSetAttributeNode) {
+              Element.prototype.setAttributeNode = function(attr) {
+                if (attr && isMetaRefreshAttr(this, attr.name, attr.value)) {
+                  origElementRemove.call(this);
+                  return null;
+                }
+                var res = origSetAttributeNode.apply(this, arguments);
+                if (attr && String(attr.name || '').toLowerCase() === 'href') {
+                  validateIfActiveLink(this);
+                }
+                return res;
+              };
+            }
+            if (origSetAttributeNodeNS) {
+              Element.prototype.setAttributeNodeNS = function(attr) {
+                var name = attr && (attr.localName || attr.name);
+                if (attr && isMetaRefreshAttr(this, name, attr.value)) {
+                  origElementRemove.call(this);
+                  return null;
+                }
+                var res = origSetAttributeNodeNS.apply(this, arguments);
+                if (String(name || '').toLowerCase() === 'href') {
+                  validateIfActiveLink(this);
+                }
+                return res;
+              };
+            }
+            function wrapHrefSetter(ctor) {
+              if (!ctor || !ctor.prototype) return;
+              var hrefDesc = Object.getOwnPropertyDescriptor(
+                  ctor.prototype, 'href');
+              if (hrefDesc && hrefDesc.set) {
+                Object.defineProperty(ctor.prototype, 'href', {
+                  get: hrefDesc.get,
+                  set: function(value) {
+                    hrefDesc.set.call(this, value);
+                    validateIfActiveLink(this);
+                  },
+                  configurable: true,
+                  enumerable: true
+                });
+              }
+            }
+            if (typeof HTMLAnchorElement !== 'undefined') {
+              wrapHrefSetter(HTMLAnchorElement);
+            }
+            if (typeof HTMLAreaElement !== 'undefined') {
+              wrapHrefSetter(HTMLAreaElement);
+            }
+            if (typeof HTMLMetaElement !== 'undefined') {
+              var desc = Object.getOwnPropertyDescriptor(
+                  HTMLMetaElement.prototype, 'httpEquiv');
+              if (desc && desc.set) {
+                Object.defineProperty(HTMLMetaElement.prototype, 'httpEquiv', {
+                  get: desc.get,
+                  set: function(value) {
+                    if (isRefreshValue(value)) {
+                      origElementRemove.call(this);
+                      return;
+                    }
+                    desc.set.call(this, value);
+                  },
+                  configurable: true,
+                  enumerable: true
+                });
+              }
+            }
+            Event.prototype.stopPropagation = function() {
+              if (validatingEvents && validatingEvents.has(this)) {
+                return;
+              }
+              return origStopPropagation.apply(this, arguments);
+            };
+            Event.prototype.stopImmediatePropagation = function() {
+              if (validatingEvents && validatingEvents.has(this)) {
+                return;
+              }
+              return origStopImmediatePropagation.apply(this, arguments);
+            };
+            var cancelBubbleDesc = Object.getOwnPropertyDescriptor(
+                Event.prototype, 'cancelBubble');
+            if (cancelBubbleDesc && cancelBubbleDesc.set) {
+              Object.defineProperty(Event.prototype, 'cancelBubble', {
+                get: cancelBubbleDesc.get,
+                set: function(val) {
+                  if (val && validatingEvents && validatingEvents.has(this)) {
+                    return;
+                  }
+                  cancelBubbleDesc.set.call(this, val);
+                },
+                configurable: true,
+                enumerable: true
+              });
+            }
+            function wrapAddEventListener(origFn) {
+              return function(type, listener, options) {
+                var res = origFn.apply(this, arguments);
+                if (activeDeferredListeners &&
+                    type === activeDeferredListeners.type) {
+                  origRemoveEventListener.call(
+                      window, activeDeferredListeners.type,
+                      activeDeferredListeners.fn, false);
+                  origAddEventListener.call(
+                      window, activeDeferredListeners.type,
+                      activeDeferredListeners.fn, false);
+                }
+                return res;
+              };
+            }
+            var origWinAdd = window.addEventListener || origAddEventListener;
+            EventTarget.prototype.addEventListener =
+                wrapAddEventListener(origAddEventListener);
+            if (typeof Window !== 'undefined' && Window.prototype) {
+              try {
+                Window.prototype.addEventListener =
+                    wrapAddEventListener(origWinAdd);
+              } catch (err) {}
+            }
+            try {
+              window.addEventListener = wrapAddEventListener(origWinAdd);
+            } catch (err) {}
+            function observeMutations(target) {
+              if (!target || typeof MutationObserver === 'undefined') return;
+              new MutationObserver(function(mutations) {
+                if (activeDeferredListeners) {
+                  for (var i = 0; i < mutations.length; i++) {
+                    var m = mutations[i];
+                    if (m.type === 'attributes' &&
+                        isLinkElement(m.target) &&
+                        hasLinkHref(m.target)) {
+                      var mHref = (getLinkHref(m.target) || '').trim();
+                      if (!mHref.startsWith('#')) {
+                        handleLiquidExternalLink(
+                            activeDeferredListeners.event, m.target, mHref,
+                            activeDeferredListeners.programmatic);
+                      }
+                    }
+                  }
+                }
+                purgeMetaRefresh(target);
+              }).observe(target, {
+                childList: true,
+                subtree: true,
+                attributes: true,
+                attributeFilter: ['http-equiv', 'href']
+              });
+            }
+            observeMutations(document);
+            if (Element.prototype.attachShadow) {
+              var origAttachShadow = Element.prototype.attachShadow;
+              Element.prototype.attachShadow = function() {
+                var sr = origAttachShadow.apply(this, arguments);
+                observeMutations(sr);
+                return sr;
+              };
+            }
+          }
+
+          // Returns the URL of an absolute or protocol-relative href, or null.
+          function parseAbsoluteUrl(href) {
+            var candidate =
+                PROTOCOL_RELATIVE_RE.test(href) ? 'https:' + href : href;
+            try {
+              return new URL(candidate);
+            } catch (err) {
+              return null;
+            }
+          }
+
+          // Opens the link in a new tab through the Google redirector, which
+          // warns users before they leave for another site.
+          function routeThroughRedirector(link, url) {
+            var redirectUrl = url.href;
+            if (url.origin !== 'https://www.google.com' ||
+                url.pathname !== '/url' ||
+                !url.searchParams.has('q')) {
+              redirectUrl = 'https://www.google.com/url?q=' +
+                  encodeURIComponent(url.href);
+            }
+            origSetAttribute.call(link, 'href', redirectUrl);
+            origRemoveAttributeNS.call(link, XLINK_NS, 'href');
+            origSetAttribute.call(link, 'target', '_blank');
+            origSetAttribute.call(link, 'rel', 'noopener noreferrer');
+          }
+
+          // Lets Liquid App links open web pages only through the redirector,
+          // and blocks links with other protocols, such as javascript:.
+          // Context menu events rewrite or remove the link attribute so that
+          // "Open link in new tab" also goes through the redirector or is
+          // disabled.
+          function handleLiquidExternalLink(e, link, href, programmatic) {
+            if (isLocalDownloadLink(link, href)) return;
+            if (programmatic || inProgrammaticClick > 0) {
+              removeLinkHref(link);
+              origPreventDefault.call(e);
+              origStopPropagation.call(e);
+              return;
+            }
+            var url = parseAbsoluteUrl(href);
+            var protocol = url ? url.protocol : '';
+            if (protocol === 'http:' || protocol === 'https:') {
+              routeThroughRedirector(link, url);
+            } else if (protocol !== 'mailto:' && protocol !== 'tel:') {
+              if (e.type === 'contextmenu') {
+                removeLinkHref(link);
+              } else {
+                origPreventDefault.call(e);
+                origStopPropagation.call(e);
+              }
+            }
+          }
+
+          function validateLiquidLinkAfterBubble(e, anchor, programmatic) {
+            if (validatingEvents) {
+              validatingEvents.add(e);
+            }
+            var state = {
+              type: e.type,
+              fn: onBubble,
+              event: e,
+              programmatic: programmatic
+            };
+            activeDeferredListeners = state;
+            function checkTarget(ev) {
+              var targetLink = anchor || findLinkFromEvent(ev);
+              if (!targetLink || !hasLinkHref(targetLink)) return;
+              var latestHref = (getLinkHref(targetLink) || '').trim();
+              if (!latestHref.startsWith('#')) {
+                handleLiquidExternalLink(
+                    ev, targetLink, latestHref, programmatic);
+              }
+            }
+            Promise.resolve().then(function() {
+              checkTarget(e);
+              if (activeDeferredListeners === state) {
+                activeDeferredListeners = null;
+              }
+            });
+            function onBubble(ev) {
+              origRemoveEventListener.call(window, ev.type, onBubble, false);
+              checkTarget(ev);
+            }
+            origAddEventListener.call(window, e.type, onBubble, false);
+          }
+
+          function handleLinkClick(e) {
+            var programmatic = inProgrammaticClick > 0;
+            // Find the nearest ancestor link (handles nested icons, spans,
+            // svgs, and shadow DOM).
+            var anchor = findLinkFromEvent(e);
+            if (!anchor) {
+              if (isLiquid) {
+                validateLiquidLinkAfterBubble(e, null, programmatic);
+              }
+              return;
+            }
+
+            if (isLiquid) {
+              validateLiquidLinkAfterBubble(e, anchor, programmatic);
+            }
+            var href = (getLinkHref(anchor) || '').trim();
+            if (!href.startsWith('#')) {
+              if (isLiquid) {
+                handleLiquidExternalLink(e, anchor, href, programmatic);
+              }
+              return;
+            }
+            if (e.type === 'contextmenu') return;
+
+            // Prevent default <base target="_blank"> navigation to a new blank tab.
+            origPreventDefault.call(e);
+            if (!isLiquid) {
+              origStopPropagation.call(e);
+            }
+
+            // Handle empty anchor or top anchor.
+            if (href === '#' || href === '#top') {
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+              return;
+            }
+
+            // Resolve target element by id, falling back to legacy name attribute.
+            var targetId = href.slice(1);
+            try {
+              targetId = decodeURIComponent(targetId);
+            } catch (err) {}
+
+            var targetEl = document.getElementById(targetId);
+            if (!targetEl) {
+              try {
+                var escaped = window.CSS && CSS.escape ? CSS.escape(targetId) : targetId.replace(/["\\]/g, '\\$&');
+                targetEl = document.querySelector('[name="' + escaped + '"]');
+              } catch (err) {}
+            }
+
+            // Smoothly scroll to the target within the embed and update URL hash history.
+            if (targetEl) {
+              targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              if (window.history && window.history.pushState) {
+                window.history.pushState(null, '', href);
+              }
+            }
+          }
+
+          function initRender(nextIsLiquid) {
+            isLiquid = isLiquid || !!nextIsLiquid;
+            if (isLiquid) {
+              if (!guardsInstalled) {
+                guardsInstalled = true;
+                installNavigationGuards();
+              } else {
+                try {
+                  window.addEventListener =
+                      EventTarget.prototype.addEventListener;
+                } catch (err) {}
+              }
+              // document.open() removes the window's listeners, so this is
+              // added on every render.
+              origAddEventListener.call(window, 'beforeunload', function(e) {
+                origPreventDefault.call(e);
+                if (origWindowStop) {
+                  origWindowStop();
+                }
+              }, true);
+              purgeMetaRefresh(document);
+            }
+            // Listen during capturing phase to preempt <base target="_blank">.
+            origAddEventListener.call(
+                document, 'click', handleLinkClick, true);
+            if (isLiquid) {
+              origAddEventListener.call(
+                  document, 'auxclick', handleLinkClick, true);
+              origAddEventListener.call(
+                  document, 'contextmenu', handleLinkClick, true);
+            }
+          }
+
+          try {
+            Object.defineProperty(window, '__atariInitRender', {
+              value: initRender,
+              writable: false,
+              configurable: false
+            });
+          } catch (err) {
+            window.__atariInitRender = initRender;
+          }
+          initRender(false);
+        })();
+      </script>
+    
+
+ 
+  
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ortografia Catalana - B/V i M/N</title>
+  <script src="./element_sdk.js.baixa"></script>
+  <link href="./css2(2)" rel="stylesheet">
+  <style>
+    body {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Poppins', sans-serif;
+      overflow: auto;
+      width: 100%;
+      height: 100%;
+    }
+
+    html, body {
+      height: 100%;
+    }
+
+    .app-container {
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(135deg, #1e3c72 0%, #2a5298 50%, #7e22ce 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 2rem;
+      overflow: auto;
+    }
+
+    /* Welcome Screen */
+    .welcome-screen {
+      background: white;
+      border-radius: 24px;
+      padding: 3rem;
+      max-width: 600px;
+      width: 100%;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+      text-align: center;
+      animation: fadeIn 0.5s;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .welcome-screen h1 {
+      color: #1e3c72;
+      font-size: 2.5rem;
+      margin: 0 0 0.5rem 0;
+      font-weight: 700;
+    }
+
+    .welcome-screen h2 {
+      color: #7e22ce;
+      font-size: 1.5rem;
+      margin: 0 0 2rem 0;
+      font-weight: 600;
+    }
+
+    .form-group {
+      margin-bottom: 1.5rem;
+      text-align: left;
+    }
+
+    label {
+      display: block;
+      margin-bottom: 0.5rem;
+      color: #374151;
+      font-weight: 600;
+      font-size: 1rem;
+    }
+
+    input[type="text"] {
+      width: 100%;
+      padding: 1rem;
+      border: 2px solid #e5e7eb;
+      border-radius: 12px;
+      font-size: 1.1rem;
+      font-family: 'Poppins', sans-serif;
+      transition: border-color 0.3s;
+    }
+
+    input[type="text"]:focus {
+      outline: none;
+      border-color: #7e22ce;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #7e22ce 0%, #5b21b6 100%);
+      color: white;
+      border: none;
+      padding: 1.2rem 3rem;
+      border-radius: 14px;
+      font-size: 1.2rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.3s;
+      font-family: 'Poppins', sans-serif;
+      box-shadow: 0 6px 20px rgba(126, 34, 206, 0.4);
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 25px rgba(126, 34, 206, 0.6);
+    }
+
+    .btn-primary:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    /* Activity Screen */
+    .activity-screen {
+      display: none;
+      width: 100%;
+      max-width: 1000px;
+    }
+
+    .activity-screen.active {
+      display: block;
+      animation: fadeIn 0.5s;
+    }
+
+    .header-bar {
+      background: white;
+      border-radius: 20px;
+      padding: 1.5rem 2rem;
+      margin-bottom: 2rem;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+    }
+
+    .header-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 1rem;
+      margin-bottom: 1rem;
+    }
+
+    .user-info {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+    }
+
+    .user-avatar {
+      width: 50px;
+      height: 50px;
+      background: linear-gradient(135deg, #7e22ce 0%, #5b21b6 100%);
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: white;
+      font-weight: 700;
+      font-size: 1.3rem;
+    }
+
+    .user-details h3 {
+      margin: 0;
+      color: #1e3c72;
+      font-size: 1.1rem;
+    }
+
+    .user-details p {
+      margin: 0;
+      color: #6b7280;
+      font-size: 0.9rem;
+    }
+
+    .stats-bar {
+      display: flex;
+      gap: 2rem;
+      align-items: center;
+    }
+
+    .stat-item {
+      text-align: center;
+    }
+
+    .stat-value {
+      font-size: 1.8rem;
+      font-weight: 700;
+      color: #7e22ce;
+      display: block;
+    }
+
+    .stat-label {
+      font-size: 0.85rem;
+      color: #6b7280;
+    }
+
+    /* Medals Display */
+    .medals-display {
+      display: flex;
+      gap: 0.5rem;
+      align-items: center;
+      margin-left: auto;
+    }
+
+    .medal-icon {
+      font-size: 2rem;
+      opacity: 0.3;
+      transition: all 0.3s;
+    }
+
+    .medal-icon.earned {
+      opacity: 1;
+      animation: medalPop 0.5s;
+    }
+
+    @keyframes medalPop {
+      0% { transform: scale(0) rotate(0deg); }
+      50% { transform: scale(1.3) rotate(180deg); }
+      100% { transform: scale(1) rotate(360deg); }
+    }
+
+    .btn-theory {
+      background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+      color: white;
+      border: none;
+      padding: 0.8rem 1.5rem;
+      border-radius: 12px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.3s;
+      font-family: 'Poppins', sans-serif;
+      box-shadow: 0 4px 15px rgba(245, 158, 11, 0.4);
+    }
+
+    .btn-theory:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 20px rgba(245, 158, 11, 0.6);
+    }
+
+    /* Progress Bar */
+    .progress-container {
+      width: 100%;
+      height: 8px;
+      background: #e5e7eb;
+      border-radius: 10px;
+      overflow: hidden;
+      margin-top: 1rem;
+    }
+
+    .progress-bar {
+      height: 100%;
+      background: linear-gradient(90deg, #7e22ce 0%, #a855f7 100%);
+      transition: width 0.5s ease;
+      border-radius: 10px;
+    }
+
+    /* Content Area */
+    .content-area {
+      background: white;
+      border-radius: 20px;
+      padding: 3rem;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+      min-height: 400px;
+    }
+
+    .text-display {
+      background: #f8fafc;
+      border: 3px solid #e2e8f0;
+      border-radius: 16px;
+      padding: 2rem;
+      margin-bottom: 2rem;
+      line-height: 2;
+      font-size: 1.2rem;
+      font-family: 'Merriweather', serif;
+      color: #1f2937;
+    }
+
+    .word {
+      display: inline;
+      padding: 0.3rem 0.5rem;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.2s;
+      position: relative;
+    }
+
+    .word.error {
+      background: #fef3c7;
+      border-bottom: 3px wavy #f59e0b;
+      font-weight: 700;
+    }
+
+    .word.error:hover {
+      background: #fde68a;
+      transform: translateY(-2px);
+    }
+
+    .word.clicked {
+      background: #dbeafe;
+      border-bottom: 3px solid #3b82f6;
+      color: #1e40af;
+      font-weight: 700;
+    }
+
+    .word.correct {
+      background: #86efac;
+      border-bottom: 3px solid #22c55e;
+      color: #166534;
+      font-weight: 700;
+    }
+
+    .word.correct::after {
+      content: " ✓";
+    }
+
+    .word.wrong-click {
+      background: #fca5a5;
+      animation: shake 0.3s;
+    }
+
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-5px); }
+      75% { transform: translateX(5px); }
+    }
+
+    /* Tooltip for wrong clicks */
+    .wrong-word-tooltip {
+      position: absolute;
+      bottom: 100%;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #dc2626;
+      color: white;
+      padding: 0.5rem 1rem;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      white-space: nowrap;
+      margin-bottom: 0.5rem;
+      z-index: 100;
+      animation: tooltipFadeIn 0.3s;
+      font-family: 'Poppins', sans-serif;
+      pointer-events: none;
+    }
+
+    .wrong-word-tooltip::after {
+      content: '';
+      position: absolute;
+      top: 100%;
+      left: 50%;
+      transform: translateX(-50%);
+      border: 6px solid transparent;
+      border-top-color: #dc2626;
+    }
+
+    @keyframes tooltipFadeIn {
+      from { opacity: 0; transform: translateX(-50%) translateY(-5px); }
+      to { opacity: 1; transform: translateX(-50%) translateY(0); }
+    }
+
+    /* Correction Input */
+    .correction-popup {
+      display: inline-block;
+      margin-left: 0.5rem;
+      animation: slideIn 0.3s;
+    }
+
+    .correction-input-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      background: white;
+      padding: 0.5rem;
+      border-radius: 8px;
+      border: 2px solid #3b82f6;
+      box-shadow: 0 4px 12px rgba(59, 130, 246, 0.3);
+    }
+
+    .correction-input-group input {
+      border: 1px solid #e5e7eb;
+      padding: 0.4rem 0.8rem;
+      border-radius: 6px;
+      font-size: 1rem;
+      font-family: 'Merriweather', serif;
+      width: 150px;
+    }
+
+    .correction-input-group input:focus {
+      outline: none;
+      border-color: #3b82f6;
+    }
+
+    .btn-submit-correction {
+      background: #3b82f6;
+      color: white;
+      border: none;
+      padding: 0.4rem 1rem;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.9rem;
+      transition: background 0.2s;
+    }
+
+    .btn-submit-correction:hover {
+      background: #2563eb;
+    }
+
+    .correction-feedback {
+      display: inline-block;
+      margin-left: 0.5rem;
+      padding: 0.8rem 1.2rem;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      animation: slideIn 0.3s;
+      max-width: 400px;
+    }
+
+    .correction-feedback.success {
+      background: #d1fae5;
+      color: #065f46;
+      border: 2px solid #22c55e;
+    }
+
+    .correction-feedback.error {
+      background: #fee2e2;
+      color: #991b1b;
+      border: 2px solid #ef4444;
+    }
+
+    .rule-explanation {
+      display: block;
+      font-size: 0.85rem;
+      margin-top: 0.5rem;
+      color: #7e22ce;
+      font-style: italic;
+    }
+
+    .controls {
+      display: flex;
+      gap: 1rem;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+
+    .btn-help {
+      background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+      color: white;
+      border: none;
+      padding: 1rem 2rem;
+      border-radius: 12px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.3s;
+      font-family: 'Poppins', sans-serif;
+      box-shadow: 0 4px 15px rgba(245, 158, 11, 0.4);
+    }
+
+    .btn-help:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 20px rgba(245, 158, 11, 0.6);
+    }
+
+    .btn-help:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+      transform: none;
+      background: linear-gradient(135deg, #9ca3af 0%, #6b7280 100%);
+    }
+
+    .btn-skip {
+      background: linear-gradient(135deg, #6b7280 0%, #4b5563 100%);
+      color: white;
+      border: none;
+      padding: 1rem 2rem;
+      border-radius: 12px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.3s;
+      font-family: 'Poppins', sans-serif;
+      box-shadow: 0 4px 15px rgba(107, 114, 128, 0.4);
+    }
+
+    .btn-skip:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 20px rgba(107, 114, 128, 0.6);
+    }
+
+    .btn-check {
+      background: linear-gradient(135deg, #22c55e 0%, #16a34a 100%);
+      color: white;
+      border: none;
+      padding: 1rem 2.5rem;
+      border-radius: 12px;
+      font-size: 1.1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.3s;
+      font-family: 'Poppins', sans-serif;
+      box-shadow: 0 4px 15px rgba(34, 197, 94, 0.4);
+    }
+
+    .btn-check:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 20px rgba(34, 197, 94, 0.6);
+    }
+
+    .btn-next {
+      background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+      color: white;
+      border: none;
+      padding: 1rem 2.5rem;
+      border-radius: 12px;
+      font-size: 1.1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.3s;
+      font-family: 'Poppins', sans-serif;
+      box-shadow: 0 4px 15px rgba(59, 130, 246, 0.4);
+      display: none;
+    }
+
+    .btn-next:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 20px rgba(59, 130, 246, 0.6);
+    }
+
+    .feedback-box {
+      margin-top: 2rem;
+      padding: 1.5rem;
+      border-radius: 12px;
+      display: none;
+    }
+
+    .feedback-box.show {
+      display: block;
+      animation: slideIn 0.4s;
+    }
+
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateY(-10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .feedback-box.success {
+      background: #d1fae5;
+      border: 3px solid #22c55e;
+    }
+
+    .feedback-box.partial {
+      background: #fef3c7;
+      border: 3px solid #f59e0b;
+    }
+
+    .feedback-box.skipped {
+      background: #e5e7eb;
+      border: 3px solid #6b7280;
+    }
+
+    .feedback-title {
+      font-size: 1.3rem;
+      font-weight: 700;
+      margin-bottom: 1rem;
+      color: #065f46;
+    }
+
+    .feedback-box.partial .feedback-title {
+      color: #92400e;
+    }
+
+    .feedback-box.skipped .feedback-title {
+      color: #374151;
+    }
+
+    .corrections-list {
+      margin-top: 1rem;
+      font-size: 1rem;
+      line-height: 1.8;
+    }
+
+    .corrections-list div {
+      margin-bottom: 0.5rem;
+      padding-left: 1.5rem;
+      position: relative;
+    }
+
+    .corrections-list div::before {
+      content: "→";
+      position: absolute;
+      left: 0;
+      color: #7e22ce;
+      font-weight: 700;
+    }
+
+    /* Tip Screen */
+    .tip-screen {
+      background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
+      border: 4px solid #f59e0b;
+      border-radius: 20px;
+      padding: 3rem;
+      text-align: center;
+      box-shadow: 0 10px 40px rgba(245, 158, 11, 0.3);
+    }
+
+    .tip-screen h2 {
+      color: #92400e;
+      font-size: 2rem;
+      margin: 0 0 1.5rem 0;
+    }
+
+    .tip-icon {
+      font-size: 4rem;
+      margin-bottom: 1rem;
+    }
+
+    .tip-content {
+      background: white;
+      padding: 2rem;
+      border-radius: 16px;
+      margin-bottom: 2rem;
+      border: 2px solid #f59e0b;
+    }
+
+    .tip-content p {
+      color: #374151;
+      font-size: 1.2rem;
+      line-height: 1.8;
+      margin: 0;
+    }
+
+    .tip-examples {
+      background: #fffbeb;
+      padding: 1.5rem;
+      border-radius: 12px;
+      margin-top: 1rem;
+      text-align: left;
+    }
+
+    .tip-examples strong {
+      color: #92400e;
+      display: block;
+      margin-bottom: 0.8rem;
+      font-size: 1.1rem;
+    }
+
+    .tip-examples ul {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+    }
+
+    .tip-examples li {
+      padding: 0.5rem 0;
+      color: #1f2937;
+      font-size: 1rem;
+    }
+
+    /* Transition Screen */
+    .transition-screen {
+      background: linear-gradient(135deg, #ede9fe 0%, #f3e8ff 100%);
+      border: 3px solid #7e22ce;
+      border-radius: 20px;
+      padding: 3rem;
+      text-align: center;
+    }
+
+    .transition-screen h2 {
+      color: #7e22ce;
+      font-size: 2rem;
+      margin: 0 0 1rem 0;
+    }
+
+    .transition-screen p {
+      color: #4c1d95;
+      font-size: 1.2rem;
+      margin-bottom: 2rem;
+      line-height: 1.6;
+    }
+
+    .progress-info {
+      background: white;
+      padding: 1.5rem;
+      border-radius: 12px;
+      margin-bottom: 2rem;
+      display: flex;
+      justify-content: space-around;
+    }
+
+    .progress-stat {
+      text-align: center;
+    }
+
+    .progress-stat strong {
+      display: block;
+      font-size: 2rem;
+      color: #7e22ce;
+      margin-bottom: 0.5rem;
+    }
+
+    /* Medal Earned Popup */
+    .medal-popup {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%) scale(0);
+      background: white;
+      border-radius: 24px;
+      padding: 3rem;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+      z-index: 2000;
+      text-align: center;
+      min-width: 350px;
+      animation: medalPopupShow 0.5s forwards;
+    }
+
+    @keyframes medalPopupShow {
+      to { transform: translate(-50%, -50%) scale(1); }
+    }
+
+    .medal-popup-icon {
+      font-size: 5rem;
+      margin-bottom: 1rem;
+      animation: medalSpin 1s;
+    }
+
+    @keyframes medalSpin {
+      from { transform: rotate(0deg) scale(0); }
+      to { transform: rotate(720deg) scale(1); }
+    }
+
+    .medal-popup h3 {
+      color: #1e3c72;
+      font-size: 1.8rem;
+      margin: 0 0 0.5rem 0;
+    }
+
+    .medal-popup p {
+      color: #6b7280;
+      font-size: 1.1rem;
+      margin: 0;
+    }
+
+    /* Theory Modal */
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0,0,0,0.7);
+      z-index: 1000;
+      justify-content: center;
+      align-items: center;
+      padding: 2rem;
+      overflow: auto;
+    }
+
+    .modal-overlay.show {
+      display: flex;
+    }
+
+    .modal-content {
+      background: white;
+      border-radius: 20px;
+      padding: 3rem;
+      max-width: 800px;
+      width: 100%;
+      max-height: 90%;
+      overflow-y: auto;
+      position: relative;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+    }
+
+    .modal-close {
+      position: absolute;
+      top: 1.5rem;
+      right: 1.5rem;
+      background: #ef4444;
+      color: white;
+      border: none;
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      font-size: 1.5rem;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.3s;
+      z-index: 10;
+    }
+
+    .modal-close:hover {
+      background: #dc2626;
+      transform: rotate(90deg);
+    }
+
+    .theory-tabs {
+      display: flex;
+      gap: 1rem;
+      margin-bottom: 2rem;
+      border-bottom: 3px solid #e5e7eb;
+    }
+
+    .theory-tab {
+      background: transparent;
+      border: none;
+      padding: 1rem 2rem;
+      font-size: 1.2rem;
+      font-weight: 600;
+      color: #6b7280;
+      cursor: pointer;
+      border-bottom: 3px solid transparent;
+      margin-bottom: -3px;
+      transition: all 0.3s;
+      font-family: 'Poppins', sans-serif;
+    }
+
+    .theory-tab:hover {
+      color: #7e22ce;
+    }
+
+    .theory-tab.active {
+      color: #7e22ce;
+      border-bottom-color: #7e22ce;
+    }
+
+    .theory-section {
+      display: none;
+    }
+
+    .theory-section.active {
+      display: block;
+      animation: fadeIn 0.3s;
+    }
+
+    .theory-content h2 {
+      color: #1e3c72;
+      font-size: 2rem;
+      margin: 0 0 1.5rem 0;
+      border-bottom: 4px solid #7e22ce;
+      padding-bottom: 0.5rem;
+    }
+
+    .theory-content h3 {
+      color: #7e22ce;
+      font-size: 1.5rem;
+      margin: 2rem 0 1rem 0;
+    }
+
+    .theory-content h4 {
+      color: #5b21b6;
+      font-size: 1.2rem;
+      margin: 1.5rem 0 0.8rem 0;
+    }
+
+    .theory-content p {
+      color: #374151;
+      line-height: 1.8;
+      margin-bottom: 1rem;
+    }
+
+    .theory-content ul {
+      list-style: none;
+      padding: 0;
+    }
+
+    .theory-content li {
+      padding: 0.5rem 0 0.5rem 2rem;
+      position: relative;
+      color: #374151;
+      line-height: 1.6;
+    }
+
+    .theory-content li::before {
+      content: "✓";
+      position: absolute;
+      left: 0;
+      color: #22c55e;
+      font-weight: 700;
+      font-size: 1.2rem;
+    }
+
+    .example-box {
+      background: #f8fafc;
+      border-left: 4px solid #7e22ce;
+      padding: 1rem 1.5rem;
+      margin: 1rem 0;
+      border-radius: 8px;
+    }
+
+    .example-box strong {
+      color: #7e22ce;
+    }
+
+    /* Final Results */
+    .final-results {
+      text-align: center;
+    }
+
+    .final-emoji {
+      font-size: 5rem;
+      margin-bottom: 1rem;
+    }
+
+    .final-results h2 {
+      color: #7e22ce;
+      font-size: 2.5rem;
+      margin: 0 0 2rem 0;
+    }
+
+    .final-stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 1.5rem;
+      margin-bottom: 2rem;
+    }
+
+    .final-stat-card {
+      background: linear-gradient(135deg, #ede9fe 0%, #f3e8ff 100%);
+      padding: 2rem;
+      border-radius: 16px;
+      border: 3px solid #7e22ce;
+    }
+
+    .final-stat-card strong {
+      display: block;
+      font-size: 3rem;
+      color: #7e22ce;
+      margin-bottom: 0.5rem;
+    }
+
+    .final-stat-card span {
+      color: #5b21b6;
+      font-size: 1.1rem;
+    }
+
+    .medals-earned {
+      margin-top: 2rem;
+      padding: 2rem;
+      background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
+      border-radius: 16px;
+      border: 3px solid #f59e0b;
+    }
+
+    .medals-earned h3 {
+      color: #92400e;
+      font-size: 1.8rem;
+      margin: 0 0 1.5rem 0;
+    }
+
+    .medals-grid {
+      display: flex;
+      justify-content: center;
+      gap: 2rem;
+      flex-wrap: wrap;
+    }
+
+    .medal-item {
+      text-align: center;
+    }
+
+    .medal-item-icon {
+      font-size: 4rem;
+      display: block;
+      margin-bottom: 0.5rem;
+    }
+
+    .medal-item-label {
+      color: #374151;
+      font-size: 1rem;
+      font-weight: 600;
+    }
+
+    @media (max-width: 768px) {
+      .app-container {
+        padding: 1rem;
+      }
+
+      .welcome-screen {
+        padding: 2rem;
+      }
+
+      .welcome-screen h1 {
+        font-size: 2rem;
+      }
+
+      .header-top {
+        flex-direction: column;
+        text-align: center;
+      }
+
+      .stats-bar {
+        flex-direction: column;
+        gap: 1rem;
+      }
+
+      .content-area {
+        padding: 1.5rem;
+      }
+
+      .text-display {
+        font-size: 1.1rem;
+        padding: 1.5rem;
+      }
+
+      .modal-content {
+        padding: 2rem;
+      }
+
+      .theory-tabs {
+        flex-direction: column;
+        gap: 0.5rem;
+      }
+
+      .correction-input-group {
+        flex-direction: column;
+        align-items: stretch;
+      }
+
+      .correction-input-group input {
+        width: 100%;
+      }
+
+      .controls {
+        flex-direction: column;
+      }
+
+      .btn-help, .btn-skip, .btn-check, .btn-next {
+        width: 100%;
+      }
+
+      .medals-display {
+        margin-left: 0;
+        margin-top: 1rem;
+      }
+    }
+  </style>
+  <style>@view-transition { navigation: auto; }</style>
+  <script src="./data_sdk.js.baixa" type="text/javascript"></script>
+  <script src="./saved_resource" type="text/javascript"></script>
+ <style>*, ::before, ::after{--tw-border-spacing-x:0;--tw-border-spacing-y:0;--tw-translate-x:0;--tw-translate-y:0;--tw-rotate:0;--tw-skew-x:0;--tw-skew-y:0;--tw-scale-x:1;--tw-scale-y:1;--tw-pan-x: ;--tw-pan-y: ;--tw-pinch-zoom: ;--tw-scroll-snap-strictness:proximity;--tw-gradient-from-position: ;--tw-gradient-via-position: ;--tw-gradient-to-position: ;--tw-ordinal: ;--tw-slashed-zero: ;--tw-numeric-figure: ;--tw-numeric-spacing: ;--tw-numeric-fraction: ;--tw-ring-inset: ;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-color:rgb(59 130 246 / 0.5);--tw-ring-offset-shadow:0 0 #0000;--tw-ring-shadow:0 0 #0000;--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;--tw-blur: ;--tw-brightness: ;--tw-contrast: ;--tw-grayscale: ;--tw-hue-rotate: ;--tw-invert: ;--tw-saturate: ;--tw-sepia: ;--tw-drop-shadow: ;--tw-backdrop-blur: ;--tw-backdrop-brightness: ;--tw-backdrop-contrast: ;--tw-backdrop-grayscale: ;--tw-backdrop-hue-rotate: ;--tw-backdrop-invert: ;--tw-backdrop-opacity: ;--tw-backdrop-saturate: ;--tw-backdrop-sepia: ;--tw-contain-size: ;--tw-contain-layout: ;--tw-contain-paint: ;--tw-contain-style: }::backdrop{--tw-border-spacing-x:0;--tw-border-spacing-y:0;--tw-translate-x:0;--tw-translate-y:0;--tw-rotate:0;--tw-skew-x:0;--tw-skew-y:0;--tw-scale-x:1;--tw-scale-y:1;--tw-pan-x: ;--tw-pan-y: ;--tw-pinch-zoom: ;--tw-scroll-snap-strictness:proximity;--tw-gradient-from-position: ;--tw-gradient-via-position: ;--tw-gradient-to-position: ;--tw-ordinal: ;--tw-slashed-zero: ;--tw-numeric-figure: ;--tw-numeric-spacing: ;--tw-numeric-fraction: ;--tw-ring-inset: ;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-color:rgb(59 130 246 / 0.5);--tw-ring-offset-shadow:0 0 #0000;--tw-ring-shadow:0 0 #0000;--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;--tw-blur: ;--tw-brightness: ;--tw-contrast: ;--tw-grayscale: ;--tw-hue-rotate: ;--tw-invert: ;--tw-saturate: ;--tw-sepia: ;--tw-drop-shadow: ;--tw-backdrop-blur: ;--tw-backdrop-brightness: ;--tw-backdrop-contrast: ;--tw-backdrop-grayscale: ;--tw-backdrop-hue-rotate: ;--tw-backdrop-invert: ;--tw-backdrop-opacity: ;--tw-backdrop-saturate: ;--tw-backdrop-sepia: ;--tw-contain-size: ;--tw-contain-layout: ;--tw-contain-paint: ;--tw-contain-style: }/* ! tailwindcss v3.4.17 | MIT License | https://tailwindcss.com */*,::after,::before{box-sizing:border-box;border-width:0;border-style:solid;border-color:#e5e7eb}::after,::before{--tw-content:''}:host,html{line-height:1.5;-webkit-text-size-adjust:100%;-moz-tab-size:4;tab-size:4;font-family:ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";font-feature-settings:normal;font-variation-settings:normal;-webkit-tap-highlight-color:transparent}body{margin:0;line-height:inherit}hr{height:0;color:inherit;border-top-width:1px}abbr:where([title]){-webkit-text-decoration:underline dotted;text-decoration:underline dotted}h1,h2,h3,h4,h5,h6{font-size:inherit;font-weight:inherit}a{color:inherit;text-decoration:inherit}b,strong{font-weight:bolder}code,kbd,pre,samp{font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;font-feature-settings:normal;font-variation-settings:normal;font-size:1em}small{font-size:80%}sub,sup{font-size:75%;line-height:0;position:relative;vertical-align:baseline}sub{bottom:-.25em}sup{top:-.5em}table{text-indent:0;border-color:inherit;border-collapse:collapse}button,input,optgroup,select,textarea{font-family:inherit;font-feature-settings:inherit;font-variation-settings:inherit;font-size:100%;font-weight:inherit;line-height:inherit;letter-spacing:inherit;color:inherit;margin:0;padding:0}button,select{text-transform:none}button,input:where([type=button]),input:where([type=reset]),input:where([type=submit]){-webkit-appearance:button;background-color:transparent;background-image:none}:-moz-focusring{outline:auto}:-moz-ui-invalid{box-shadow:none}progress{vertical-align:baseline}::-webkit-inner-spin-button,::-webkit-outer-spin-button{height:auto}[type=search]{-webkit-appearance:textfield;outline-offset:-2px}::-webkit-search-decoration{-webkit-appearance:none}::-webkit-file-upload-button{-webkit-appearance:button;font:inherit}summary{display:list-item}blockquote,dd,dl,figure,h1,h2,h3,h4,h5,h6,hr,p,pre{margin:0}fieldset{margin:0;padding:0}legend{padding:0}menu,ol,ul{list-style:none;margin:0;padding:0}dialog{padding:0}textarea{resize:vertical}input::placeholder,textarea::placeholder{opacity:1;color:#9ca3af}[role=button],button{cursor:pointer}:disabled{cursor:default}audio,canvas,embed,iframe,img,object,svg,video{display:block;vertical-align:middle}img,video{max-width:100%;height:auto}[hidden]:where(:not([hidden=until-found])){display:none}</style></head>
+ <body style="font-family: Poppins, sans-serif; font-size: 16px;">
+  <div class="app-container" style="background: linear-gradient(135deg, rgb(30, 60, 114) 0%, rgb(42, 82, 152) 50%, rgb(126, 34, 206) 100%);"><!-- Welcome Screen -->
+   <div class="welcome-screen" id="welcome-screen">
+    <h1 id="welcome-title" style="font-size: 40px;">✍️ Practica Ortografia Catalana</h1>
+    <h2 id="welcome-subtitle" style="font-size: 24px;">Grafies B/V i M/N</h2>
+    <div style="background: linear-gradient(135deg, #ede9fe 0%, #f3e8ff 100%); border: 3px solid #7e22ce; border-radius: 16px; padding: 1.5rem; margin-bottom: 2rem;">
+     <p style="margin: 0; color: #5b21b6; font-size: 1.1rem; font-weight: 600; text-align: center;">📊 <strong>40 frases</strong> amb un total de <strong>117 incorreccions</strong> per corregir</p>
+    </div>
+    <form id="start-form">
+     <div class="form-group"><label for="user-name">Introdueix el teu nom:</label> <input type="text" id="user-name" placeholder="El teu nom" required="">
+     </div><button type="submit" class="btn-primary" id="start-button" disabled="" style="background: linear-gradient(135deg, rgb(126, 34, 206) 0%, rgb(91, 33, 182) 100%);">Comen��ar l'activitat</button>
+    </form>
+   </div><!-- Activity Screen -->
+   <div class="activity-screen" id="activity-screen">
+    <div class="header-bar">
+     <div class="header-top">
+      <div class="user-info">
+       <div class="user-avatar" id="user-avatar"></div>
+       <div class="user-details">
+        <h3 id="display-name"></h3>
+        <p id="display-level"></p>
+       </div>
+      </div>
+      <div class="stats-bar">
+       <div class="stat-item"><span class="stat-value" id="current-question">1/40</span> <span class="stat-label">Frase actual</span>
+       </div>
+       <div class="stat-item"><span class="stat-value" id="points">0</span> <span class="stat-label">Punts</span>
+       </div>
+       <div class="stat-item"><span class="stat-value" id="errors-remaining">0</span> <span class="stat-label">Errors restants</span>
+       </div>
+      </div>
+      <div class="medals-display" id="medals-display">
+       <div class="medal-icon" id="bronze-medal" title="Medalla de Bronze: 60%+">
+        ���
+       </div>
+       <div class="medal-icon" id="silver-medal" title="Medalla de Plata: 80%+">
+        🥈
+       </div>
+       <div class="medal-icon" id="gold-medal" title="Medalla d'Or: 90%+">
+        🥇
+       </div>
+      </div><button class="btn-theory" id="theory-button" style="background: linear-gradient(135deg, rgb(245, 158, 11) 0%, rgb(217, 119, 6) 100%);">📚 Consultar teoria</button>
+     </div>
+     <div class="progress-container">
+      <div class="progress-bar" id="progress-bar" style="width: 0%"></div>
+     </div>
+    </div>
+    <div class="content-area" id="content-area">
+     <div class="text-display" id="text-display" style="font-size: 19.2px; color: rgb(31, 41, 55);"></div>
+     <div class="feedback-box" id="feedback-box"></div>
+     <div class="controls"><button class="btn-help" id="help-button" style="background: linear-gradient(135deg, rgb(245, 158, 11) 0%, rgb(217, 119, 6) 100%);">��� Ajuda: Mostrar quantitat</button> <button class="btn-skip" id="skip-button">⏭️ Saltar aquesta frase</button> <button class="btn-check" id="check-button">Comprovar</button> <button class="btn-next" id="next-button">Continuar →</button>
+     </div>
+    </div>
+   </div><!-- Theory Modal -->
+   <div class="modal-overlay" id="theory-modal">
+    <div class="modal-content"><button class="modal-close" id="close-modal">×</button>
+     <div class="theory-tabs"><button class="theory-tab active" data-tab="mn">M/N</button> <button class="theory-tab" data-tab="bv">B/V</button>
+     </div>
+     <div class="theory-content"><!-- M/N Section -->
+      <div class="theory-section active" id="theory-mn">
+       <h2 style="font-size: 24px;">🔤 Grafies M i N davant de consonant</h2>
+       <h4>Escrivim M:</h4>
+       <ul>
+        <li><strong>Davant b, p, m, f:</strong> embellir, ombra, comprovar, imprès, immòbil, àmfora, samfaina</li>
+        <li><strong>Excepcions amb n davant f:</strong> Prefixos con-, en-, in- → confit, enfonsar, informe</li>
+        <li><strong>Paraules especials:</strong> impremta, empremta, premsa, somriure</li>
+        <li><strong>Prefixos amfi- i circum-:</strong> amfiteatre, amfibi, circumferència</li>
+        <li><strong>Consonants dobles:</strong> gamma, Gemma</li>
+       </ul>
+       <div class="example-box"><strong>Recorda:</strong> compte (el resum), comte (títol nobiliari), conte (narració)
+       </div>
+       <h4>Escrivim N:</h4>
+       <ul>
+        <li><strong>Davant v:</strong> conveni, enverinar</li>
+        <li><strong>Excepcions:</strong> tramvia, triumvir</li>
+        <li><strong>Consonants dobles:</strong> Anna, annex, connectar, innocent</li>
+       </ul>
+       <div class="example-box"><strong>Atenció:</strong> Escriu mp encara que la p sigui muda → atemptat, camp, compte, exempt, prompte, temps
+       </div>
+      </div><!-- B/V Section -->
+      <div class="theory-section" id="theory-bv">
+       <h2 style="font-size: 24px;">🔤 Grafies B i V</h2>
+       <h4>Alternança P/B:</h4>
+       <ul>
+        <li>Si trobem el so <strong>p</strong> en un mot de la família, escrivim <strong>b</strong></li>
+        <li><strong>Exemples:</strong> estrep → estrebada, estrebar | rep → rebia, rebut</li>
+       </ul>
+       <h4>Alternança U/V:</h4>
+       <ul>
+        <li>Si trobem la lletra <strong>u</strong> en un mot de la família, escrivim <strong>v</strong></li>
+        <li><strong>Exemples:</strong> neu → nevar, nevada | escriu → escrivint, escrivia</li>
+       </ul>
+       <h4>B davant de L i R:</h4>
+       <ul>
+        <li><strong>bl:</strong> moble, bloc, oblidar, cobla</li>
+        <li><strong>br:</strong> abraçar, brusa, brivall, bressol</li>
+       </ul>
+       <h4>B darrere de M / V darrere de N:</h4>
+       <ul>
+        <li><strong>mb:</strong> embolicar, comboi, vamba</li>
+        <li><strong>Excepcions:</strong> circumval·lació, tramvia, triumvir</li>
+        <li><strong>nv:</strong> canviar, convertir, enviament, envestir</li>
+       </ul>
+       <h4>V en imperfets de 1a conjugació:</h4>
+       <ul>
+        <li>Terminacions d'imperfet: -ava, -aves, -àvem, -àveu, -aven</li>
+        <li><strong>Exemples:</strong> cantava, trobaves, acabàvem, parlaven</li>
+       </ul>
+       <div class="example-box"><strong>Truc:</strong> Si dubtes entre b i v, busca paraules de la mateixa família per aplicar les alternances!
+       </div>
+      </div>
+     </div>
+    </div>
+   </div>
+  </div>
+  <script>
+    const defaultConfig = {
+      welcome_title: "✍️ Practica Ortografia Catalana",
+      welcome_subtitle: "Grafies B/V i M/N",
+      start_button: "Comen��ar l'activitat",
+      theory_button: "📚 Consultar teoria",
+      help_button: "��� Ajuda: Mostrar quantitat",
+      background_color: "#1e3c72",
+      secondary_color: "#7e22ce",
+      accent_color: "#f59e0b",
+      text_color: "#1f2937",
+      surface_color: "#ffffff",
+      font_family: "Poppins",
+      font_size: 16
+    };
+
+    // Tips that appear every 3-4 questions
+    const tips = [
+      {
+        icon: "💡",
+        title: "Consell: Alternança U/V",
+        content: "Si una paraula de la mateixa família porta U, escriu V!",
+        examples: ["neu → nevar, nevada", "escriu → escrivint, escrivia", "bou → boví, bovina"]
+      },
+      {
+        icon: "🎯",
+        title: "Consell: M davant B i P",
+        content: "Sempre escrivim M davant de les consonants B i P.",
+        examples: ["embolicar, comboi, vamba", "comprovar, imprès, campió", "Excepció: tramvia (M abans de V)"]
+      },
+      {
+        icon: "✨",
+        title: "Consell: N davant V",
+        content: "Davant de V sempre escrivim N, excepte en tramvia i triumvir.",
+        examples: ["conveni, enverinar, canviar", "convertir, enviament, envestir", "Excepció: tramvia"]
+      },
+      {
+        icon: "🔍",
+        title: "Consell: Alternança P/B",
+        content: "Si una paraula de la mateixa família porta P, escriu B!",
+        examples: ["estrep → estrebada, estrebar", "rep → rebia, rebut", "cap → cabia, cabut"]
+      },
+      {
+        icon: "📝",
+        title: "Consell: Imperfets amb V",
+        content: "Els imperfets de la 1a conjugació sempre porten V: -ava, -aves, -aven.",
+        examples: ["cantava, cantaves, cantaven", "trobava, trobaves, trobaven", "parlava, parlaves, parlaven"]
+      },
+      {
+        icon: "🎓",
+        title: "Consell: Consonants dobles",
+        content: "Atenció amb les consonants dobles: MM, NN.",
+        examples: ["Gemma, gamma, immòbil", "Anna, annex, connectar", "innocent, immaterial"]
+      }
+    ];
+
+    // Texts with enhanced error information including rules
+    const intermediateTexts = [
+      {
+        text: "L'abogat va defensar el client amb bava als llavis durant el judici. Portava una gabardina fosca molt elegant.",
+        errors: {
+          "abogat": { correct: "advocat", rule: "Alternança U/V", hint: "Família 'advocacia' té U, per tant escrivim V" },
+          "gabardina": { correct: "gavardina", rule: "Amb V", hint: "Sempre s'escriu amb V" }
+        },
+        corrections: [
+          "abogat → advocat (alternança U/V: advocacia)",
+          "gabardina → gavardina (amb V)"
+        ]
+      },
+      {
+        text: "El pabelló esportiu tenia una sibella antiga a la porta. Els nens baixaven aball les escales corrents.",
+        errors: {
+          "pabelló": { correct: "pavelló", rule: "Amb V", hint: "Sempre s'escriu amb V" },
+          "sibella": { correct: "sivella", rule: "Amb V", hint: "Sempre s'escriu amb V" },
+          "aball": { correct: "avall", rule: "Alternança U/V", hint: "Relacionat amb 'vall', escrivim V" }
+        },
+        corrections: [
+          "pabelló → pavelló (amb V)",
+          "sibella → sivella (amb V)",
+          "aball → avall (amb V, relacionat amb vall)"
+        ]
+      },
+      {
+        text: "El cascabell de la vaca sonava al rabal del poble. A la taberna es podia grabar tot amb una càmera.",
+        errors: {
+          "cascabell": { correct: "cascavell", rule: "Amb V", hint: "Sempre s'escriu amb V" },
+          "rabal": { correct: "raval", rule: "Amb V", hint: "Sempre s'escriu amb V" },
+          "taberna": { correct: "taverna", rule: "Amb V", hint: "Sempre s'escriu amb V" },
+          "grabar": { correct: "gravar", rule: "Alternança U/V", hint: "Relacionat amb 'greu', escrivim V" }
+        },
+        corrections: [
+          "cascabell → cascavell (amb V)",
+          "rabal → raval (amb V)",
+          "taberna → taverna (amb V)",
+          "grabar → gravar (amb V)"
+        ]
+      },
+      {
+        text: "El gobern vol probar noves mesures econòmiques. El tabec de fusta separava les habitacions de la casa antiga.",
+        errors: {
+          "gobern": { correct: "govern", rule: "Amb V", hint: "Sempre s'escriu amb V" },
+          "probar": { correct: "provar", rule: "Alternança U/V", hint: "Família 'prova' té U, escrivim V" },
+          "tabec": { correct: "tàvec", rule: "Amb accent i V", hint: "S'escriu amb accent agut i V" }
+        },
+        corrections: [
+          "gobern → govern (amb V)",
+          "probar → provar (alternança U/V: prova)",
+          "tabec → tàvec (amb accent i V)"
+        ]
+      },
+      {
+        text: "L'abet del bosc estava envoltat de núbols blancs. El sabi abi va explicar històries als nets cada tarda.",
+        errors: {
+          "abet": { correct: "avet", rule: "Amb V", hint: "Sempre s'escriu amb V" },
+          "núbols": { correct: "núvols", rule: "Alternança U/V", hint: "Relacionat amb 'nuós', escrivim V" },
+          "sabi": { correct: "savi", rule: "Amb V", hint: "Sempre s'escriu amb V" },
+          "abi": { correct: "avi", rule: "Amb V", hint: "Sempre s'escriu amb V" }
+        },
+        corrections: [
+          "abet → avet (amb V)",
+          "núbols → núvols (amb V)",
+          "sabi → savi (amb V)",
+          "abi → avi (amb V)"
+        ]
+      },
+      {
+        text: "El caball marró pasturava tranquil al camp. El cobard no va gosar parlar amb sinceritat sobre l'incident.",
+        errors: {
+          "caball": { correct: "cavall", rule: "Amb V", hint: "Sempre s'escriu amb V" },
+          "cobard": { correct: "covard", rule: "Amb V", hint: "Sempre s'escriu amb V" }
+        },
+        corrections: [
+          "caball → cavall (amb V)",
+          "cobard ��� covard (amb V)"
+        ]
+      },
+      {
+        text: "Es va aborrir molt durant l'espera. Van espabilar ràpidament quan van sentir el soroll del baixell arribant.",
+        errors: {
+          "aborrir": { correct: "avorrir", rule: "Amb V", hint: "Sempre s'escriu amb V" },
+          "espabilar": { correct: "espavilar", rule: "Amb V", hint: "Sempre s'escriu amb V" },
+          "baixell": { correct: "vaixell", rule: "Amb V inicial", hint: "Comença amb V" }
+        },
+        corrections: [
+          "aborrir → avorrir (amb V)",
+          "espabilar → espavilar (amb V)",
+          "baixell → vaixell (amb V inicial)"
+        ]
+      },
+      {
+        text: "Van abortar el projecte per falta de pressupost. El llabi estava inflat i vermell per la picada.",
+        errors: {
+          "abortar": { correct: "avortar", rule: "Amb V", hint: "Sempre s'escriu amb V" },
+          "llabi": { correct: "llavi", rule: "Amb V", hint: "Sempre s'escriu amb V" }
+        },
+        corrections: [
+          "abortar → avortar (amb V)",
+          "llabi → llavi (amb V)"
+        ]
+      },
+      {
+        text: "L'Estebe va cuinar una deliciosa sopa de rabe per sopar. Els clients van trabar acords comercials molt favorables.",
+        errors: {
+          "Estebe": { correct: "Esteve", rule: "Amb V", hint: "Nom propi amb V" },
+          "rabe": { correct: "rave", rule: "Amb V", hint: "Sempre s'escriu amb V" },
+          "trabar": { correct: "travar", rule: "Alternança U/V", hint: "Relacionat amb 'trau', escrivim V" }
+        },
+        corrections: [
+          "Estebe → Esteve (nom amb V)",
+          "rabe → rave (amb V)",
+          "trabar → travar (alternança U/V: trau)"
+        ]
+      },
+      {
+        text: "Van enbolicar el regal amb paper de brosa del bosc. La fibra del teixit era massa feble i es trencava.",
+        errors: {
+          "enbolicar": { correct: "embolicar", rule: "M davant B", hint: "M davant de B sempre" },
+          "brosa": { correct: "brossa", rule: "Doble S", hint: "S'escriu amb doble S" }
+        },
+        corrections: [
+          "enbolicar → embolicar (M davant B)",
+          "brosa → brossa (doble S)"
+        ]
+      },
+      {
+        text: "Van blanquejar totes les parets. El canbi d'horari va afectar el cunveni laboral establert amb els treballadors.",
+        errors: {
+          "cunveni": { correct: "conveni", rule: "N davant V", hint: "N davant de V sempre" }
+        },
+        corrections: [
+          "cunveni → conveni (N davant V)"
+        ]
+      },
+      {
+        text: "El trambia circulava pel centre de la ciutat. Van enbiar un paquet enbelat amb molt de paper protector.",
+        errors: {
+          "trambia": { correct: "tramvia", rule: "Excepció M abans V", hint: "Excepció: M abans de V en aquesta paraula" },
+          "enbiar": { correct: "enviar", rule: "N davant V", hint: "N davant de V sempre" },
+          "enbelat": { correct: "envelat", rule: "N davant V", hint: "N davant de V sempre" }
+        },
+        corrections: [
+          "trambia → tramvia (excepció: M abans V)",
+          "enbiar → enviar (N davant V)",
+          "enbelat → envelat (N davant V)"
+        ]
+      },
+      {
+        text: "Van rebre la carta amb molta alegria. Els soldats van enbair el territori enemic. Van enbalat tots els regals.",
+        errors: {
+          "enbair": { correct: "envair", rule: "N davant V", hint: "N davant de V sempre" },
+          "enbalat": { correct: "embalat", rule: "M davant B", hint: "M davant de B sempre" }
+        },
+        corrections: [
+          "enbair → envair (N davant V)",
+          "enbalat → embalat (M davant B)"
+        ]
+      },
+      {
+        text: "Van oblibrar les seves obligacions. La conbinació de colors era perfecta al quadre que van pintar.",
+        errors: {
+          "oblibrar": { correct: "oblidar", rule: "BL no BR", hint: "Davant vocal va BL, no BR" },
+          "conbinació": { correct: "combinació", rule: "M davant B", hint: "M davant de B sempre" }
+        },
+        corrections: [
+          "oblibrar → oblidar (BL davant vocal)",
+          "conbinació → combinació (M davant B)"
+        ]
+      },
+      {
+        text: "El rebonbori del carrer era ensordidor. Hi havia un gran enbús que bloquejava tot el trànsit urbà.",
+        errors: {
+          "rebonbori": { correct: "rebombori", rule: "M davant B", hint: "M davant de B sempre" },
+          "enbús": { correct: "embús", rule: "M davant B", hint: "M davant de B sempre" }
+        },
+        corrections: [
+          "rebonbori → rebombori (M davant B)",
+          "enbús → embús (M davant B)"
+        ]
+      },
+      {
+        text: "Van anpliar les instal·lacions de l'empresa. El treballador conplidor va organitzar una gran acanpada.",
+        errors: {
+          "anpliar": { correct: "ampliar", rule: "M davant P", hint: "M davant de P sempre" },
+          "conplidor": { correct: "complidor", rule: "M davant P", hint: "M davant de P sempre" },
+          "acanpada": { correct: "acampada", rule: "M davant P", hint: "M davant de P sempre" }
+        },
+        corrections: [
+          "anpliar → ampliar (M davant P)",
+          "conplidor → complidor (M davant P)",
+          "acanpada → acampada (M davant P)"
+        ]
+      },
+      {
+        text: "Van conmutar la pena de presó. L'home prinmirat va patir una greu conmoció després del cop.",
+        errors: {
+          "conmutar": { correct: "commutar", rule: "Doble M", hint: "Porta doble M" },
+          "prinmirat": { correct: "primmirat", rule: "Doble M", hint: "Porta doble M" },
+          "conmoció": { correct: "commoció", rule: "Doble M", hint: "Porta doble M" }
+        },
+        corrections: [
+          "conmutar → commutar (doble M)",
+          "prinmirat → primmirat (doble M)",
+          "conmoció → commoció (doble M)"
+        ]
+      },
+      {
+        text: "L'anfibi saltava entre les pedres del riu. La circunferència del cercle era de 30 centímetres exactament.",
+        errors: {
+          "anfibi": { correct: "amfibi", rule: "Prefix amfi- amb M", hint: "El prefix amfi- s'escriu amb M" },
+          "circunferència": { correct: "circumferència", rule: "Prefix circum- amb M", hint: "El prefix circum- s'escriu amb M" }
+        },
+        corrections: [
+          "anfibi → amfibi (prefix amfi- amb M)",
+          "circunferència → circumferència (prefix circum- amb M)"
+        ]
+      },
+      {
+        text: "Van celebrar la graduació al paranínf de la universitat. Els recursos van ninvar considerablement durant la crisi.",
+        errors: {
+          "paranínf": { correct: "paranimf", rule: "M davant F", hint: "M davant de F" },
+          "ninvar": { correct: "minvar", rule: "M inicial", hint: "Comença amb M" }
+        },
+        corrections: [
+          "paranínf → paranimf (M davant F)",
+          "ninvar → minvar (M inicial)"
+        ]
+      },
+      {
+        text: "La cunvivència al barri era excel·lent i pacífica. L'enb�� dividia perfectament les dues habitacions grans.",
+        errors: {
+          "cunvivència": { correct: "convivència", rule: "N davant V", hint: "N davant de V sempre" },
+          "enbà": { correct: "envà", rule: "N davant V", hint: "N davant de V sempre" }
+        },
+        corrections: [
+          "cunvivència → convivència (N davant V)",
+          "enbà → envà (N davant V)"
+        ]
+      }
+    ];
+
+    const advancedTexts = [
+      {
+        text: "L'equip inbatut va guanyar tots els partits. La seva actitud inprudent va causar l'accident greu.",
+        errors: {
+          "inbatut": { correct: "imbatut", rule: "M davant B amb prefix in-", hint: "Prefix in- + B = M davant B" },
+          "inprudent": { correct: "imprudent", rule: "M davant P amb prefix in-", hint: "Prefix in- + P = M davant P" }
+        },
+        corrections: [
+          "inbatut → imbatut (M davant B amb prefix in-)",
+          "inprudent → imprudent (M davant P amb prefix in-)"
+        ]
+      },
+      {
+        text: "El sistema semblava infal·lible però va fallar. Els déus eren considerats inortals en la mitologia grega antiga.",
+        errors: {
+          "inortals": { correct: "immortals", rule: "Doble M amb prefix in-", hint: "Prefix in- + M = doble M" }
+        },
+        corrections: [
+          "inortals → immortals (doble M amb prefix in-)"
+        ]
+      },
+      {
+        text: "Les lleis de la física són inmutables i universals. Es sentia infeliç després de la pèrdua.",
+        errors: {
+          "inmutables": { correct: "immutables", rule: "Doble M amb prefix in-", hint: "Prefix in- + M = doble M" }
+        },
+        corrections: [
+          "inmutables → immutables (doble M amb prefix in-)"
+        ]
+      },
+      {
+        text: "El treball era inperfecte i calia refer-lo. El nen era massa inpacient i no sabia esperar el seu torn.",
+        errors: {
+          "inperfecte": { correct: "imperfecte", rule: "M davant P amb prefix in-", hint: "Prefix in- + P = M davant P" },
+          "inpacient": { correct: "impacient", rule: "M davant P amb prefix in-", hint: "Prefix in- + P = M davant P" }
+        },
+        corrections: [
+          "inperfecte → imperfecte (M davant P amb prefix in-)",
+          "inpacient → impacient (M davant P amb prefix in-)"
+        ]
+      },
+      {
+        text: "La seva inpotència davant la situació era evident. La intorlerància social és un problema greu.",
+        errors: {
+          "inpotència": { correct: "impotència", rule: "M davant P amb prefix in-", hint: "Prefix in- + P = M davant P" },
+          "intorlerància": { correct: "intolerància", rule: "Sense T entre N i O", hint: "No porta T entre N i O" }
+        },
+        corrections: [
+          "inpotència → impotència (M davant P amb prefix in-)",
+          "intorlerància → intolerància (sense T entre N i O)"
+        ]
+      },
+      {
+        text: "El seu comportament inmadur preocupava la família. La parella infidel va trencar la confiança mútua.",
+        errors: {
+          "inmadur": { correct: "immadur", rule: "Doble M amb prefix in-", hint: "Prefix in- + M = doble M" }
+        },
+        corrections: [
+          "inmadur → immadur (doble M amb prefix in-)"
+        ]
+      },
+      {
+        text: "El moviment involuntadi va causar l'error. L'univers sembla infinit i ple de misteris per descobrir.",
+        errors: {
+          "involuntadi": { correct: "involuntari", rule: "Sense D final", hint: "Acaba en -ari, no en -adi" }
+        },
+        corrections: [
+          "involuntadi → involuntari (acaba en -ari)"
+        ]
+      },
+      {
+        text: "El món inaterial de les idees era important per Plató. Van enpetitir les dimensions del projecte per estalviar.",
+        errors: {
+          "inaterial": { correct: "immaterial", rule: "Doble M amb prefix in-", hint: "Prefix in- + M = doble M" },
+          "enpetitir": { correct: "empetitir", rule: "M davant P", hint: "M davant de P sempre" }
+        },
+        corrections: [
+          "inaterial → immaterial (doble M amb prefix in-)",
+          "enpetitir → empetitir (M davant P)"
+        ]
+      },
+      {
+        text: "Van endolcir el pastís amb mel natural. Van decidir enfangar tot el camí amb fang fresc.",
+        errors: {},
+        corrections: [],
+        allCorrect: true
+      },
+      {
+        text: "Van enbarcar a primera hora del matí. L'experiència el va enbogir completament i va perdre la raó.",
+        errors: {
+          "enbarcar": { correct: "embarcar", rule: "M davant B", hint: "M davant de B sempre" },
+          "enbogir": { correct: "embogir", rule: "M davant B", hint: "M davant de B sempre" }
+        },
+        corrections: [
+          "enbarcar → embarcar (M davant B)",
+          "enbogir → embogir (M davant B)"
+        ]
+      },
+      {
+        text: "Van engrandir l'edifici amb una nova ala. Van enfosquir les finestres per protegir-se del sol.",
+        errors: {},
+        corrections: []
+      },
+      {
+        text: "Van enmarcar el quadre amb fusta noble. Van enfonsar el vaixell durant la tempesta terrible.",
+        errors: {
+          "enmarcar": { correct: "emmarcar", rule: "Doble M", hint: "Porta doble M" }
+        },
+        corrections: [
+          "enmarcar → emmarcar (doble M)"
+        ]
+      },
+      {
+        text: "La malaltia el va enmalaltir ràpidament. Van encarir els preus per la inflació econòmica del país.",
+        errors: {
+          "enmalaltir": { correct: "emmalaltir", rule: "Doble M", hint: "Porta doble M" }
+        },
+        corrections: [
+          "enmalaltir → emmalaltir (doble M)"
+        ]
+      },
+      {
+        text: "Van enmordassar el presoner per evitar que cridés. L'atenptat terrorista va causar moltes víctimes innocents.",
+        errors: {
+          "enmordassar": { correct: "emmordassar", rule: "Doble M", hint: "Porta doble M" },
+          "atenptat": { correct: "atemptat", rule: "M davant P amb P muda", hint: "M davant P encara que la P sigui muda" }
+        },
+        corrections: [
+          "enmordassar → emmordassar (doble M)",
+          "atenptat → atemptat (M davant P amb P muda)"
+        ]
+      },
+      {
+        text: "El redemtor va portar esperança al poble. Van cunvocar una reunió inamovible per resoldre el problema urgent.",
+        errors: {
+          "redemtor": { correct: "redemptor", rule: "M davant P amb P muda", hint: "M davant P encara que la P sigui muda" },
+          "cunvocar": { correct: "convocar", rule: "N davant V", hint: "N davant de V sempre" },
+          "inamovible": { correct: "inamovible", rule: "Correcte", hint: "Aquesta paraula és correcta" }
+        },
+        corrections: [
+          "redemtor → redemptor (M davant P amb P muda)",
+          "cunvocar → convocar (N davant V)",
+          "inamovible → immovible (doble M amb prefix in-)"
+        ]
+      },
+      {
+        text: "L'anfiteatre romà és inpresionant i monumental. La circunferència es calcula amb una fórmula matemàtica precisa.",
+        errors: {
+          "anfiteatre": { correct: "amfiteatre", rule: "Prefix amfi- amb M", hint: "El prefix amfi- s'escriu amb M" },
+          "inpresionant": { correct: "impressionant", rule: "M davant P", hint: "M davant de P sempre" },
+          "circunferència": { correct: "circumferència", rule: "Prefix circum- amb M", hint: "El prefix circum- s'escriu amb M" }
+        },
+        corrections: [
+          "anfiteatre → amfiteatre (prefix amfi- amb M)",
+          "inpresionant → impressionant (M davant P)",
+          "circunferència → circumferència (prefix circum- amb M)"
+        ]
+      },
+      {
+        text: "La Gena i l'Ana van conectar immediatament. Els exemtes de pagar impostos són casos molt excepcionals.",
+        errors: {
+          "Gena": { correct: "Gemma", rule: "Doble M", hint: "Nom propi amb doble M" },
+          "Ana": { correct: "Anna", rule: "Doble N", hint: "Nom propi amb doble N" },
+          "conectar": { correct: "connectar", rule: "Doble N", hint: "Porta doble N" },
+          "exemtes": { correct: "exemptes", rule: "M davant P amb P muda", hint: "M davant P encara que la P sigui muda" }
+        },
+        corrections: [
+          "Gena → Gemma (doble M)",
+          "Ana → Anna (doble N)",
+          "conectar → connectar (doble N)",
+          "exemtes → exemptes (M davant P amb P muda)"
+        ]
+      },
+      {
+        text: "Van prenbre la decisió pronptament sense pensar-s'ho. El canbi d'horari els va obligar a cunprir el termini ràpid.",
+        errors: {
+          "prenbre": { correct: "prendre", rule: "N davant D", hint: "N davant de D" },
+          "pronptament": { correct: "promptament", rule: "M davant P amb P muda", hint: "M davant P encara que la P sigui muda" },
+          "cunprir": { correct: "complir", rule: "M davant P", hint: "M davant de P sempre" }
+        },
+        corrections: [
+          "prenbre → prendre (N davant D)",
+          "pronptament → promptament (M davant P amb P muda)",
+          "cunprir → complir (M davant P)"
+        ]
+      },
+      {
+        text: "El trambia circula per tota la ciutat. Els anbaixadors triumvirs van negociar un acord de pau durador.",
+        errors: {
+          "trambia": { correct: "tramvia", rule: "Excepció M abans V", hint: "Excepció: M abans de V en aquesta paraula" },
+          "anbaixadors": { correct: "ambaixadors", rule: "M davant B", hint: "M davant de B sempre" }
+        },
+        corrections: [
+          "trambia → tramvia (excepció: M abans V)",
+          "anbaixadors → ambaixadors (M davant B)"
+        ]
+      },
+      {
+        text: "El innosent va ser absolt de tots els càrrecs. La Susana va fer un anex amb informació complementària.",
+        errors: {
+          "innosent": { correct: "innocent", rule: "Doble N", hint: "Porta doble N" },
+          "Susana": { correct: "Susanna", rule: "Doble N", hint: "Nom propi amb doble N" },
+          "anex": { correct: "annex", rule: "Doble N", hint: "Porta doble N" }
+        },
+        corrections: [
+          "innosent → innocent (doble N)",
+          "Susana → Susanna (doble N)",
+          "anex → annex (doble N)"
+        ]
+      }
+    ];
+
+    // Combine all texts into one array
+    let allTexts = [...intermediateTexts, ...advancedTexts];
+    
+    // Shuffle function
+    function shuffleArray(array) {
+      const shuffled = [...array];
+      for (let i = shuffled.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+      }
+      return shuffled;
+    }
+    
+    // Shuffle texts at start
+    allTexts = shuffleArray(allTexts);
+
+    let userName = '';
+    let selectedTexts = [];
+    let currentIndex = 0;
+    let currentBatch = 1;
+    let correctedWords = {};
+    let totalPoints = 0;
+    let totalErrors = 0;
+    let helpLevel = 0;
+    let textSkipped = false;
+    let textsCompletedInBatch = 0;
+    let usedTipIndices = [];
+    let medals = {
+      bronze: false,
+      silver: false,
+      gold: false
+    };
+
+    // Helper function to clean words from punctuation and contractions
+    function cleanWord(word) {
+      let cleaned = word.replace(/^[.,;:!?¿¡'"«»]+|[.,;:!?¿¡'"«»]+$/g, '');
+      if (cleaned.match(/^[LDNSTMlds][''](.+)/i)) {
+        cleaned = cleaned.replace(/^[LDNSTMlds][''](.+)/i, '$1');
+      }
+      return cleaned;
+    }
+
+    // Welcome Screen Logic
+    const startButton = document.getElementById('start-button');
+    const userNameInput = document.getElementById('user-name');
+    const startForm = document.getElementById('start-form');
+
+    userNameInput.addEventListener('input', checkFormValidity);
+
+    function checkFormValidity() {
+      if (userNameInput.value.trim()) {
+        startButton.disabled = false;
+      } else {
+        startButton.disabled = true;
+      }
+    }
+
+    startForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      userName = userNameInput.value.trim();
+      loadNextBatch();
+      startActivity();
+    });
+
+    function loadNextBatch() {
+      const startIdx = (currentBatch - 1) * 10;
+      const endIdx = startIdx + 10;
+      selectedTexts = allTexts.slice(startIdx, endIdx);
+      currentIndex = 0;
+      textsCompletedInBatch = 0;
+    }
+
+    function startActivity() {
+      document.getElementById('welcome-screen').style.display = 'none';
+      document.getElementById('activity-screen').classList.add('active');
+      
+      document.getElementById('user-avatar').textContent = userName.charAt(0).toUpperCase();
+      document.getElementById('display-name').textContent = userName;
+      document.getElementById('display-level').textContent = `Bloc ${currentBatch} de ${Math.ceil(allTexts.length / 10)}`;
+      
+      renderText();
+    }
+
+    function renderText() {
+      if (currentIndex >= selectedTexts.length) {
+        if (currentBatch * 10 < allTexts.length) {
+          showBatchComplete();
+        } else {
+          showFinalResults();
+        }
+        return;
+      }
+
+      const container = document.getElementById('text-display');
+      const currentText = selectedTexts[currentIndex];
+      const words = currentText.text.split(' ');
+      
+      container.innerHTML = '';
+      correctedWords = {};
+      helpLevel = 0;
+      textSkipped = false;
+      
+      words.forEach((word, index) => {
+        const span = document.createElement('span');
+        span.textContent = word;
+        span.className = 'word';
+        
+        const cleanedWord = cleanWord(word);
+        const errorKey = Object.keys(currentText.errors).find(
+          key => key.toLowerCase() === cleanedWord.toLowerCase()
+        );
+        
+        if (errorKey) {
+          span.dataset.error = 'true';
+          span.dataset.word = errorKey;
+          span.dataset.correct = currentText.errors[errorKey].correct;
+          span.dataset.rule = currentText.errors[errorKey].rule;
+          span.dataset.hint = currentText.errors[errorKey].hint;
+        }
+        
+        span.addEventListener('click', handleWordClick);
+        container.appendChild(span);
+        
+        if (index < words.length - 1) {
+          container.appendChild(document.createTextNode(' '));
+        }
+      });
+      
+      updateStats();
+      updateProgressBar();
+      document.getElementById('feedback-box').classList.remove('show');
+      document.getElementById('help-button').style.display = 'inline-block';
+      document.getElementById('help-button').disabled = false;
+      document.getElementById('help-button').textContent = '💡 Ajuda: Mostrar quantitat';
+      document.getElementById('skip-button').style.display = 'inline-block';
+      document.getElementById('check-button').style.display = 'inline-block';
+      document.getElementById('next-button').style.display = 'none';
+    }
+
+    function handleWordClick(e) {
+      const word = e.target;
+      
+      if (word.classList.contains('correct') || word.classList.contains('clicked')) {
+        return;
+      }
+      
+      if (word.dataset.error === 'true') {
+        word.classList.add('clicked');
+        showCorrectionInput(word);
+      } else {
+        word.classList.add('wrong-click');
+        
+        const tooltip = document.createElement('div');
+        tooltip.className = 'wrong-word-tooltip';
+        tooltip.textContent = 'Aquesta paraula és correcta';
+        word.style.position = 'relative';
+        word.appendChild(tooltip);
+        
+        setTimeout(() => {
+          word.classList.remove('wrong-click');
+          if (tooltip.parentNode) {
+            tooltip.remove();
+          }
+        }, 1500);
+      }
+    }
+
+    function showCorrectionInput(wordElement) {
+      const existingPopup = wordElement.nextElementSibling;
+      if (existingPopup && existingPopup.classList.contains('correction-popup')) {
+        return;
+      }
+
+      const popup = document.createElement('span');
+      popup.className = 'correction-popup';
+      
+      const inputGroup = document.createElement('span');
+      inputGroup.className = 'correction-input-group';
+      
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.placeholder = 'Escriu la correcció...';
+      input.autocomplete = 'off';
+      
+      const submitBtn = document.createElement('button');
+      submitBtn.className = 'btn-submit-correction';
+      submitBtn.textContent = 'OK';
+      
+      submitBtn.addEventListener('click', () => {
+        checkCorrection(wordElement, input.value.trim(), popup);
+      });
+      
+      input.addEventListener('keypress', (e) => {
+        if (e.key === 'Enter') {
+          checkCorrection(wordElement, input.value.trim(), popup);
+        }
+      });
+      
+      inputGroup.appendChild(input);
+      inputGroup.appendChild(submitBtn);
+      popup.appendChild(inputGroup);
+      
+      wordElement.parentNode.insertBefore(popup, wordElement.nextSibling);
+      input.focus();
+    }
+
+    function checkCorrection(wordElement, userInput, popup) {
+      const correctAnswer = wordElement.dataset.correct;
+      const incorrectWord = wordElement.dataset.word;
+      const rule = wordElement.dataset.rule;
+      const hint = wordElement.dataset.hint;
+      
+      if (userInput.toLowerCase() === correctAnswer.toLowerCase()) {
+        correctedWords[incorrectWord] = correctAnswer;
+        wordElement.classList.remove('clicked');
+        wordElement.classList.add('correct');
+        
+        const feedback = document.createElement('span');
+        feedback.className = 'correction-feedback success';
+        feedback.innerHTML = `
+          ✓ Correcte!
+          <span class="rule-explanation">📚 ${rule}: ${hint}</span>
+        `;
+        popup.innerHTML = '';
+        popup.appendChild(feedback);
+        
+        setTimeout(() => {
+          popup.remove();
+        }, 4000);
+        
+        updateStats();
+      } else {
+        const feedback = document.createElement('span');
+        feedback.className = 'correction-feedback error';
+        feedback.textContent = '��� Prova-ho de nou';
+        popup.innerHTML = '';
+        popup.appendChild(feedback);
+        
+        setTimeout(() => {
+          popup.remove();
+          wordElement.classList.remove('clicked');
+        }, 1500);
+      }
+    }
+
+    function updateStats() {
+      const absoluteIndex = ((currentBatch - 1) * 10) + currentIndex + 1;
+      document.getElementById('current-question').textContent = `${absoluteIndex}/${allTexts.length}`;
+      document.getElementById('points').textContent = totalPoints;
+      
+      const currentText = selectedTexts[currentIndex];
+      const totalErrorsInText = Object.keys(currentText.errors).length;
+      const remaining = totalErrorsInText - Object.keys(correctedWords).length;
+      document.getElementById('errors-remaining').textContent = remaining;
+      
+      updateMedals();
+    }
+
+    function updateProgressBar() {
+      const totalCompleted = ((currentBatch - 1) * 10) + currentIndex;
+      const progress = (totalCompleted / allTexts.length) * 100;
+      document.getElementById('progress-bar').style.width = `${progress}%`;
+    }
+
+    function updateMedals() {
+      const totalCompleted = ((currentBatch - 1) * 10) + currentIndex + 1;
+      const maxPoints = totalCompleted * 10;
+      const percentage = (totalPoints / maxPoints) * 100;
+      
+      const bronzeMedal = document.getElementById('bronze-medal');
+      const silverMedal = document.getElementById('silver-medal');
+      const goldMedal = document.getElementById('gold-medal');
+      
+      if (percentage >= 60 && !medals.bronze) {
+        medals.bronze = true;
+        bronzeMedal.classList.add('earned');
+        showMedalPopup('🥉', 'Medalla de Bronze!', 'Has aconseguit el 60% d\'encert');
+      }
+      
+      if (percentage >= 80 && !medals.silver) {
+        medals.silver = true;
+        silverMedal.classList.add('earned');
+        showMedalPopup('🥈', 'Medalla de Plata!', 'Has aconseguit el 80% d\'encert');
+      }
+      
+      if (percentage >= 90 && !medals.gold) {
+        medals.gold = true;
+        goldMedal.classList.add('earned');
+        showMedalPopup('🥇', 'Medalla d\'Or!', 'Excel·lent! 90% d\'encert o més');
+      }
+    }
+
+    function showMedalPopup(icon, title, description) {
+      const popup = document.createElement('div');
+      popup.className = 'medal-popup';
+      popup.innerHTML = `
+        <div class="medal-popup-icon">${icon}</div>
+        <h3>${title}</h3>
+        <p>${description}</p>
+      `;
+      
+      document.body.appendChild(popup);
+      
+      setTimeout(() => {
+        popup.remove();
+      }, 3000);
+    }
+
+    document.getElementById('help-button').addEventListener('click', () => {
+      const currentText = selectedTexts[currentIndex];
+      const totalErrorsInText = Object.keys(currentText.errors).length;
+      
+      if (helpLevel === 0) {
+        helpLevel = 1;
+        document.getElementById('help-button').textContent = `✓ Hi ha ${totalErrorsInText} errors · Marcar-los?`;
+      } else if (helpLevel === 1) {
+        helpLevel = 2;
+        document.getElementById('help-button').disabled = true;
+        document.getElementById('help-button').textContent = '✓ Ajuda completa utilitzada';
+        
+        const allWords = document.querySelectorAll('.word[data-error="true"]');
+        allWords.forEach(word => {
+          if (!word.classList.contains('correct')) {
+            word.classList.add('error');
+          }
+        });
+      }
+    });
+
+    document.getElementById('skip-button').addEventListener('click', () => {
+      textSkipped = true;
+      const currentText = selectedTexts[currentIndex];
+      const feedback = document.getElementById('feedback-box');
+      
+      feedback.className = 'feedback-box skipped show';
+      feedback.innerHTML = `
+        <div class="feedback-title">⏭️ Has saltat aquesta frase</div>
+        <p style="color: #6b7280; margin-bottom: 1rem;">No guanyes punts per aquesta frase. Aquí tens les correccions:</p>
+        <div class="corrections-list">
+          ${currentText.corrections.map(c => `<div>${c}</div>`).join('')}
+        </div>
+      `;
+      
+      document.getElementById('help-button').style.display = 'none';
+      document.getElementById('skip-button').style.display = 'none';
+      document.getElementById('check-button').style.display = 'none';
+      document.getElementById('next-button').style.display = 'inline-block';
+    });
+
+    document.getElementById('check-button').addEventListener('click', () => {
+      const currentText = selectedTexts[currentIndex];
+      const feedback = document.getElementById('feedback-box');
+      const totalErrorsInText = Object.keys(currentText.errors).length;
+      
+      if (totalErrorsInText === 0) {
+        totalPoints += 10;
+        feedback.className = 'feedback-box success show';
+        
+        if (currentText.allCorrect) {
+          feedback.innerHTML = `
+            <div class="feedback-title">✅ Perfecte! Has identificat correctament que aquest text no té errors!</div>
+            <p style="color: #065f46; font-weight: 600;">+10 punts per encertar que la frase és correcta!</p>
+          `;
+        } else {
+          feedback.innerHTML = `
+            <div class="feedback-title">✅ Perfecte! Aquest text no tenia errors!</div>
+          `;
+        }
+        
+        document.getElementById('help-button').style.display = 'none';
+        document.getElementById('skip-button').style.display = 'none';
+        document.getElementById('check-button').style.display = 'none';
+        document.getElementById('next-button').style.display = 'inline-block';
+        updateStats();
+        return;
+      }
+      
+      if (Object.keys(correctedWords).length === totalErrorsInText) {
+        let pointsEarned = 10;
+        let helpMessage = '';
+        
+        if (helpLevel === 2) {
+          pointsEarned = 5;
+          helpMessage = '<p style="color: #f59e0b; font-weight: 600;">📌 Has utilitzat ajuda completa (quantitat + marcatge): +5 punts (en lloc de 10)</p>';
+        } else if (helpLevel === 1) {
+          pointsEarned = 8;
+          helpMessage = '<p style="color: #f59e0b; font-weight: 600;">📌 Has utilitzat ajuda de quantitat: +8 punts (en lloc de 10)</p>';
+        }
+        
+        totalPoints += pointsEarned;
+        totalErrors += totalErrorsInText;
+        
+        feedback.className = 'feedback-box success show';
+        feedback.innerHTML = `
+          <div class="feedback-title">✅ Excel·lent! Has corregit tots els errors!</div>
+          ${helpMessage}
+          <div class="corrections-list">
+            ${currentText.corrections.map(c => `<div>${c}</div>`).join('')}
+          </div>
+        `;
+        
+        document.getElementById('help-button').style.display = 'none';
+        document.getElementById('skip-button').style.display = 'none';
+        document.getElementById('check-button').style.display = 'none';
+        document.getElementById('next-button').style.display = 'inline-block';
+      } else {
+        const found = Object.keys(correctedWords).length;
+        const total = totalErrorsInText;
+        
+        let maxPoints = 10;
+        let helpMessage = '';
+        
+        if (helpLevel === 2) {
+          maxPoints = 5;
+          helpMessage = '<p style="color: #f59e0b; font-weight: 600;">������ Has utilitzat ajuda completa (quantitat + marcatge)</p>';
+        } else if (helpLevel === 1) {
+          maxPoints = 8;
+          helpMessage = '<p style="color: #f59e0b; font-weight: 600;">📌 Has utilitzat ajuda de quantitat</p>';
+        }
+        
+        const partialPoints = Math.floor((found / total) * maxPoints);
+        totalPoints += partialPoints;
+        
+        feedback.className = 'feedback-box partial show';
+        feedback.innerHTML = `
+          <div class="feedback-title">⚠️ Encara et queden ${total - found} error(s) per corregir!</div>
+          <p>Has corregit ${found} de ${total} errors. Continua buscant!</p>
+          ${helpMessage}
+        `;
+      }
+      
+      updateStats();
+    });
+
+    document.getElementById('next-button').addEventListener('click', () => {
+      textsCompletedInBatch++;
+      
+      // Show tip every 3-4 questions (randomly between 3 and 4)
+      const tipFrequency = Math.random() < 0.5 ? 3 : 4;
+      if (textsCompletedInBatch % tipFrequency === 0 && currentIndex < selectedTexts.length - 1) {
+        showTip();
+      } else {
+        currentIndex++;
+        renderText();
+      }
+    });
+
+    function showTip() {
+      // Get available tips (not used yet)
+      const availableTips = tips.filter((tip, index) => !usedTipIndices.includes(index));
+      
+      // If all tips used, reset
+      if (availableTips.length === 0) {
+        usedTipIndices = [];
+      }
+      
+      // Select random tip from available ones
+      const availableIndices = tips
+        .map((tip, index) => index)
+        .filter(index => !usedTipIndices.includes(index));
+      
+      const randomIndex = availableIndices[Math.floor(Math.random() * availableIndices.length)];
+      usedTipIndices.push(randomIndex);
+      const tip = tips[randomIndex];
+      
+      const contentArea = document.getElementById('content-area');
+      contentArea.innerHTML = `
+        <div class="tip-screen">
+          <div class="tip-icon">${tip.icon}</div>
+          <h2>${tip.title}</h2>
+          <div class="tip-content">
+            <p>${tip.content}</p>
+            <div class="tip-examples">
+              <strong>Exemples:</strong>
+              <ul>
+                ${tip.examples.map(ex => `<li>✓ ${ex}</li>`).join('')}
+              </ul>
+            </div>
+          </div>
+          <button class="btn-primary" id="continue-from-tip">Continuar →</button>
+        </div>
+      `;
+      
+      document.getElementById('continue-from-tip').addEventListener('click', () => {
+        continueFromTipScreen();
+      });
+    }
+
+    function continueFromTipScreen() {
+      const contentArea = document.getElementById('content-area');
+      contentArea.innerHTML = `
+        <div class="text-display" id="text-display"></div>
+        <div class="feedback-box" id="feedback-box"></div>
+        <div class="controls">
+          <button class="btn-help" id="help-button">💡 Ajuda: Mostrar quantitat</button>
+          <button class="btn-skip" id="skip-button">⏭️ Saltar aquesta frase</button>
+          <button class="btn-check" id="check-button">Comprovar</button>
+          <button class="btn-next" id="next-button">Continuar →</button>
+        </div>
+      `;
+      
+      attachEventListeners();
+      currentIndex++;
+      renderText();
+    }
+
+    function attachEventListeners() {
+      document.getElementById('help-button').addEventListener('click', () => {
+        const currentText = selectedTexts[currentIndex];
+        const totalErrorsInText = Object.keys(currentText.errors).length;
+        
+        if (helpLevel === 0) {
+          helpLevel = 1;
+          document.getElementById('help-button').textContent = `✓ Hi ha ${totalErrorsInText} errors · Marcar-los?`;
+        } else if (helpLevel === 1) {
+          helpLevel = 2;
+          document.getElementById('help-button').disabled = true;
+          document.getElementById('help-button').textContent = '✓ Ajuda completa utilitzada';
+          
+          const allWords = document.querySelectorAll('.word[data-error="true"]');
+          allWords.forEach(word => {
+            if (!word.classList.contains('correct')) {
+              word.classList.add('error');
+            }
+          });
+        }
+      });
+
+      document.getElementById('skip-button').addEventListener('click', () => {
+        textSkipped = true;
+        const currentText = selectedTexts[currentIndex];
+        const feedback = document.getElementById('feedback-box');
+        
+        feedback.className = 'feedback-box skipped show';
+        feedback.innerHTML = `
+          <div class="feedback-title">⏭️ Has saltat aquesta frase</div>
+          <p style="color: #6b7280; margin-bottom: 1rem;">No guanyes punts per aquesta frase. Aquí tens les correccions:</p>
+          <div class="corrections-list">
+            ${currentText.corrections.map(c => `<div>${c}</div>`).join('')}
+          </div>
+        `;
+        
+        document.getElementById('help-button').style.display = 'none';
+        document.getElementById('skip-button').style.display = 'none';
+        document.getElementById('check-button').style.display = 'none';
+        document.getElementById('next-button').style.display = 'inline-block';
+      });
+
+      document.getElementById('check-button').addEventListener('click', () => {
+        const currentText = selectedTexts[currentIndex];
+        const feedback = document.getElementById('feedback-box');
+        const totalErrorsInText = Object.keys(currentText.errors).length;
+        
+        if (totalErrorsInText === 0) {
+          totalPoints += 10;
+          feedback.className = 'feedback-box success show';
+          
+          if (currentText.allCorrect) {
+            feedback.innerHTML = `
+              <div class="feedback-title">✅ Perfecte! Has identificat correctament que aquest text no té errors!</div>
+              <p style="color: #065f46; font-weight: 600;">+10 punts per encertar que la frase és correcta!</p>
+            `;
+          } else {
+            feedback.innerHTML = `
+              <div class="feedback-title">✅ Perfecte! Aquest text no tenia errors!</div>
+            `;
+          }
+          
+          document.getElementById('help-button').style.display = 'none';
+          document.getElementById('skip-button').style.display = 'none';
+          document.getElementById('check-button').style.display = 'none';
+          document.getElementById('next-button').style.display = 'inline-block';
+          updateStats();
+          return;
+        }
+        
+        if (Object.keys(correctedWords).length === totalErrorsInText) {
+          let pointsEarned = 10;
+          let helpMessage = '';
+          
+          if (helpLevel === 2) {
+            pointsEarned = 5;
+            helpMessage = '<p style="color: #f59e0b; font-weight: 600;">📌 Has utilitzat ajuda completa (quantitat + marcatge): +5 punts (en lloc de 10)</p>';
+          } else if (helpLevel === 1) {
+            pointsEarned = 8;
+            helpMessage = '<p style="color: #f59e0b; font-weight: 600;">📌 Has utilitzat ajuda de quantitat: +8 punts (en lloc de 10)</p>';
+          }
+          
+          totalPoints += pointsEarned;
+          totalErrors += totalErrorsInText;
+          
+          feedback.className = 'feedback-box success show';
+          feedback.innerHTML = `
+            <div class="feedback-title">✅ Excel·lent! Has corregit tots els errors!</div>
+            ${helpMessage}
+            <div class="corrections-list">
+              ${currentText.corrections.map(c => `<div>${c}</div>`).join('')}
+            </div>
+          `;
+          
+          document.getElementById('help-button').style.display = 'none';
+          document.getElementById('skip-button').style.display = 'none';
+          document.getElementById('check-button').style.display = 'none';
+          document.getElementById('next-button').style.display = 'inline-block';
+        } else {
+          const found = Object.keys(correctedWords).length;
+          const total = totalErrorsInText;
+          
+          let maxPoints = 10;
+          let helpMessage = '';
+          
+          if (helpLevel === 2) {
+            maxPoints = 5;
+            helpMessage = '<p style="color: #f59e0b; font-weight: 600;">📌 Has utilitzat ajuda completa (quantitat + marcatge)</p>';
+          } else if (helpLevel === 1) {
+            maxPoints = 8;
+            helpMessage = '<p style="color: #f59e0b; font-weight: 600;">📌 Has utilitzat ajuda de quantitat</p>';
+          }
+          
+          const partialPoints = Math.floor((found / total) * maxPoints);
+          totalPoints += partialPoints;
+          
+          feedback.className = 'feedback-box partial show';
+          feedback.innerHTML = `
+            <div class="feedback-title">⚠️ Encara et queden ${total - found} error(s) per corregir!</div>
+            <p>Has corregit ${found} de ${total} errors. Continua buscant!</p>
+            ${helpMessage}
+          `;
+        }
+        
+        updateStats();
+      });
+
+      document.getElementById('next-button').addEventListener('click', () => {
+        textsCompletedInBatch++;
+        
+        const tipFrequency = Math.random() < 0.5 ? 3 : 4;
+        if (textsCompletedInBatch % tipFrequency === 0 && currentIndex < selectedTexts.length - 1) {
+          showTip();
+        } else {
+          currentIndex++;
+          renderText();
+        }
+      });
+    }
+
+    function showBatchComplete() {
+      const contentArea = document.getElementById('content-area');
+      const totalCompleted = currentBatch * 10;
+      const percentage = Math.round((totalPoints / (totalCompleted * 10)) * 100);
+      
+      contentArea.innerHTML = `
+        <div class="transition-screen">
+          <h2>🎯 Bloc ${currentBatch} completat!</h2>
+          <p>Has acabat aquest bloc de 10 textos. Vols continuar amb el següent bloc?</p>
+          <div class="progress-info">
+            <div class="progress-stat">
+              <strong>${totalCompleted}</strong>
+              <span>Textos completats</span>
+            </div>
+            <div class="progress-stat">
+              <strong>${totalPoints}</strong>
+              <span>Punts acumulats</span>
+            </div>
+            <div class="progress-stat">
+              <strong>${percentage}%</strong>
+              <span>Encert actual</span>
+            </div>
+          </div>
+          <div style="display: flex; gap: 1rem; justify-content: center; margin-top: 2rem;">
+            <button class="btn-primary" id="continue-btn">Continuar amb bloc ${currentBatch + 1} →</button>
+            <button class="btn-skip" id="finish-btn">Finalitzar aquí</button>
+          </div>
+        </div>
+      `;
+      
+      document.getElementById('continue-btn').addEventListener('click', () => {
+        currentBatch++;
+        loadNextBatch();
+        document.getElementById('display-level').textContent = `Bloc ${currentBatch} de ${Math.ceil(allTexts.length / 10)}`;
+        updateProgressBar();
+        continueFromBatchScreen();
+      });
+      
+      document.getElementById('finish-btn').addEventListener('click', showFinalResults);
+    }
+
+    function continueFromBatchScreen() {
+      const contentArea = document.getElementById('content-area');
+      contentArea.innerHTML = `
+        <div class="text-display" id="text-display"></div>
+        <div class="feedback-box" id="feedback-box"></div>
+        <div class="controls">
+          <button class="btn-help" id="help-button">💡 Ajuda: Mostrar quantitat</button>
+          <button class="btn-skip" id="skip-button">⏭️ Saltar aquesta frase</button>
+          <button class="btn-check" id="check-button">Comprovar</button>
+          <button class="btn-next" id="next-button">Continuar →</button>
+        </div>
+      `;
+      
+      attachEventListeners();
+      renderText();
+    }
+
+    function showFinalResults() {
+      const contentArea = document.getElementById('content-area');
+      const totalCompleted = ((currentBatch - 1) * 10) + currentIndex;
+      const percentage = Math.round((totalPoints / (totalCompleted * 10)) * 100);
+      
+      let emoji = '🎉';
+      let message = 'Enhorabona!';
+      
+      if (percentage >= 90) {
+        emoji = '🏆';
+        message = 'Excel·lent treball!';
+      } else if (percentage >= 75) {
+        emoji = '🌟';
+        message = 'Molt bé!';
+      } else if (percentage >= 60) {
+        emoji = '👍';
+        message = 'Bon treball!';
+      }
+      
+      const earnedMedals = [];
+      if (medals.bronze) earnedMedals.push({ icon: '🥉', label: 'Bronze' });
+      if (medals.silver) earnedMedals.push({ icon: '🥈', label: 'Plata' });
+      if (medals.gold) earnedMedals.push({ icon: '🥇', label: 'Or' });
+      
+      const medalsSection = earnedMedals.length > 0 ? `
+        <div class="medals-earned">
+          <h3>🏅 Medalles aconseguides</h3>
+          <div class="medals-grid">
+            ${earnedMedals.map(m => `
+              <div class="medal-item">
+                <span class="medal-item-icon">${m.icon}</span>
+                <span class="medal-item-label">${m.label}</span>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      ` : '';
+      
+      contentArea.innerHTML = `
+        <div class="final-results">
+          <div class="final-emoji">${emoji}</div>
+          <h2>${message}</h2>
+          <div class="final-stats">
+            <div class="final-stat-card">
+              <strong>${totalPoints}</strong>
+              <span>Punts totals</span>
+            </div>
+            <div class="final-stat-card">
+              <strong>${percentage}%</strong>
+              <span>Percentatge d'encert</span>
+            </div>
+            <div class="final-stat-card">
+              <strong>${totalErrors}</strong>
+              <span>Errors corregits</span>
+            </div>
+            <div class="final-stat-card">
+              <strong>${totalCompleted}</strong>
+              <span>Textos completats</span>
+            </div>
+          </div>
+          ${medalsSection}
+          <p style="font-size: 1.2rem; color: #6b7280; margin-top: 2rem;">
+            ${userName}, has demostrat un bon domini de les grafies B/V i M/N. 
+            ${percentage >= 80 ? 'Continua practicant per mantenir el nivell!' : 'Continua practicant per millorar encara més!'}
+          </p>
+        </div>
+      `;
+    }
+
+    // Theory Modal with Tabs
+    const theoryButton = document.getElementById('theory-button');
+    const theoryModal = document.getElementById('theory-modal');
+    const closeModal = document.getElementById('close-modal');
+    const theoryTabs = document.querySelectorAll('.theory-tab');
+
+    theoryButton.addEventListener('click', () => {
+      theoryModal.classList.add('show');
+    });
+
+    closeModal.addEventListener('click', () => {
+      theoryModal.classList.remove('show');
+    });
+
+    theoryModal.addEventListener('click', (e) => {
+      if (e.target === theoryModal) {
+        theoryModal.classList.remove('show');
+      }
+    });
+
+    theoryTabs.forEach(tab => {
+      tab.addEventListener('click', () => {
+        const targetTab = tab.dataset.tab;
+        
+        theoryTabs.forEach(t => t.classList.remove('active'));
+        tab.classList.add('active');
+        
+        document.querySelectorAll('.theory-section').forEach(section => {
+          section.classList.remove('active');
+        });
+        
+        document.getElementById(`theory-${targetTab}`).classList.add('active');
+      });
+    });
+
+    // Element SDK Integration
+    async function onConfigChange(config) {
+      document.getElementById('welcome-title').textContent = config.welcome_title || defaultConfig.welcome_title;
+      document.getElementById('welcome-subtitle').textContent = config.welcome_subtitle || defaultConfig.welcome_subtitle;
+      document.getElementById('start-button').textContent = config.start_button || defaultConfig.start_button;
+      
+      if (document.getElementById('theory-button')) {
+        document.getElementById('theory-button').textContent = config.theory_button || defaultConfig.theory_button;
+      }
+
+      if (document.getElementById('help-button')) {
+        const helpBtn = document.getElementById('help-button');
+        if (!helpBtn.disabled) {
+          helpBtn.textContent = config.help_button || defaultConfig.help_button;
+        }
+      }
+
+      const backgroundColor = config.background_color || defaultConfig.background_color;
+      const secondaryColor = config.secondary_color || defaultConfig.secondary_color;
+      const accentColor = config.accent_color || defaultConfig.accent_color;
+      const textColor = config.text_color || defaultConfig.text_color;
+      const surfaceColor = config.surface_color || defaultConfig.surface_color;
+      const fontFamily = config.font_family || defaultConfig.font_family;
+      const fontSize = config.font_size || defaultConfig.font_size;
+
+      document.querySelector('.app-container').style.background = `linear-gradient(135deg, ${backgroundColor} 0%, #2a5298 50%, ${secondaryColor} 100%)`;
+      
+      document.querySelectorAll('.btn-primary').forEach(btn => {
+        btn.style.background = `linear-gradient(135deg, ${secondaryColor} 0%, #5b21b6 100%)`;
+      });
+
+      document.querySelectorAll('.btn-theory, .btn-help').forEach(btn => {
+        if (!btn.disabled) {
+          btn.style.background = `linear-gradient(135deg, ${accentColor} 0%, #d97706 100%)`;
+        }
+      });
+
+      const baseFontStack = 'sans-serif';
+      document.body.style.fontFamily = `${fontFamily}, ${baseFontStack}`;
+      document.body.style.fontSize = `${fontSize}px`;
+      
+      document.querySelectorAll('h1').forEach(el => {
+        el.style.fontSize = `${fontSize * 2.5}px`;
+      });
+      
+      document.querySelectorAll('h2').forEach(el => {
+        el.style.fontSize = `${fontSize * 1.5}px`;
+      });
+      
+      document.querySelectorAll('.text-display').forEach(el => {
+        el.style.fontSize = `${fontSize * 1.2}px`;
+        el.style.color = textColor;
+      });
+    }
+
+    if (window.elementSdk) {
+      window.elementSdk.init({
+        defaultConfig,
+        onConfigChange,
+        mapToCapabilities: (config) => ({
+          recolorables: [
+            {
+              get: () => config.background_color || defaultConfig.background_color,
+              set: (value) => {
+                window.elementSdk.config.background_color = value;
+                window.elementSdk.setConfig({ background_color: value });
+              }
+            },
+            {
+              get: () => config.secondary_color || defaultConfig.secondary_color,
+              set: (value) => {
+                window.elementSdk.config.secondary_color = value;
+                window.elementSdk.setConfig({ secondary_color: value });
+              }
+            },
+            {
+              get: () => config.accent_color || defaultConfig.accent_color,
+              set: (value) => {
+                window.elementSdk.config.accent_color = value;
+                window.elementSdk.setConfig({ accent_color: value });
+              }
+            },
+            {
+              get: () => config.text_color || defaultConfig.text_color,
+              set: (value) => {
+                window.elementSdk.config.text_color = value;
+                window.elementSdk.setConfig({ text_color: value });
+              }
+            },
+            {
+              get: () => config.surface_color || defaultConfig.surface_color,
+              set: (value) => {
+                window.elementSdk.config.surface_color = value;
+                window.elementSdk.setConfig({ surface_color: value });
+              }
+            }
+          ],
+          borderables: [],
+          fontEditable: {
+            get: () => config.font_family || defaultConfig.font_family,
+            set: (value) => {
+              window.elementSdk.config.font_family = value;
+              window.elementSdk.setConfig({ font_family: value });
+            }
+          },
+          fontSizeable: {
+            get: () => config.font_size || defaultConfig.font_size,
+            set: (value) => {
+              window.elementSdk.config.font_size = value;
+              window.elementSdk.setConfig({ font_size: value });
+            }
+          }
+        }),
+        mapToEditPanelValues: (config) => new Map([
+          ["welcome_title", config.welcome_title || defaultConfig.welcome_title],
+          ["welcome_subtitle", config.welcome_subtitle || defaultConfig.welcome_subtitle],
+          ["start_button", config.start_button || defaultConfig.start_button],
+          ["theory_button", config.theory_button || defaultConfig.theory_button],
+          ["help_button", config.help_button || defaultConfig.help_button]
+        ])
+      });
+    }
+
+    onConfigChange(defaultConfig);
+  </script>
+ <script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'9bc458bd7599cfb5',t:'MTc2ODEzMzgwMC4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script><iframe height="1" width="1" style="position: absolute; top: 0px; left: 0px; border-width: medium; border-style: none; border-color: currentcolor; border-image: none; visibility: hidden;" src="./saved_resource(25).html"></iframe>
+
+      <script>
+        (function() {
+          // The root element's background fills the whole page. As in CSS,
+          // the body's background is used when the root element has none.
+          function getPageBackgroundColor() {
+            var docStyle = window.getComputedStyle(document.documentElement);
+            var color = docStyle.backgroundColor;
+            if ((color === 'rgba(0, 0, 0, 0)' || color === 'transparent') &&
+                docStyle.backgroundImage === 'none' && document.body) {
+              color = window.getComputedStyle(document.body).backgroundColor;
+            }
+            return color || '';
+          }
+
+          var lastReportedColor = '';
+          function reportBackgroundColor() {
+            try {
+              var color = getPageBackgroundColor();
+              if (color === lastReportedColor) return;
+              lastReportedColor = color;
+              window.parent.postMessage({
+                type: 'ATARI_CODE_EMBED_BACKGROUND_COLOR',
+                backgroundColor: color
+              }, '*');
+            } catch (e) {}
+          }
+
+          // The page background usually changes through an attribute on html
+          // or body (for example a theme class), a style sheet in head, or the
+          // system color scheme.
+          if (typeof MutationObserver !== 'undefined') {
+            var observer = new MutationObserver(reportBackgroundColor);
+            observer.observe(document.documentElement, {attributes: true});
+            if (document.body) {
+              observer.observe(document.body, {attributes: true});
+            }
+            if (document.head) {
+              observer.observe(document.head, {
+                attributes: true,
+                childList: true,
+                subtree: true,
+                characterData: true
+              });
+            }
+          }
+          var colorSchemeQuery =
+              window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)');
+          if (colorSchemeQuery && colorSchemeQuery.addEventListener) {
+            colorSchemeQuery.addEventListener('change', reportBackgroundColor);
+          }
+          window.addEventListener('load', reportBackgroundColor);
+          window.addEventListener('transitionend', reportBackgroundColor);
+          window.addEventListener('animationend', reportBackgroundColor);
+          reportBackgroundColor();
+        })();
+      </script>
+    </body></html>

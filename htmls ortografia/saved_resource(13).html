@@ -1,0 +1,793 @@
+
+<!-- saved from url=(0260)https://1531601224-atari-embeds.googleusercontent.com/embeds/b7d7fb95bf528d1f5c39aace1dd829b8/inner-frame-minified.html?jsh=m%3B%2F_%2Fscs%2Fabc-static%2F_%2Fjs%2Fk%3Dgapi.lb.ca.9sZaketJJwY.O%2Fd%3D1%2Frs%3DAHpOoo_Q1os3Eg4K2AEM2fgqCXaBa_pquQ%2Fm%3D__features__ -->
+<html lang="ca"><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8"><!--<base href="https://1531601224-atari-embeds.googleusercontent.com/embeds/b7d7fb95bf528d1f5c39aace1dd829b8/inner-frame-minified.html?jsh=m%3B%2F_%2Fscs%2Fabc-static%2F_%2Fjs%2Fk%3Dgapi.lb.ca.9sZaketJJwY.O%2Fd%3D1%2Frs%3DAHpOoo_Q1os3Eg4K2AEM2fgqCXaBa_pquQ%2Fm%3D__features__" target="_blank">--><base href="." target="_blank">
+      <script>
+        (function() {
+          if (window.__atariInitRender) {
+            window.__atariInitRender(false);
+            return;
+          }
+          var isLiquid = false;
+          var guardsInstalled = false;
+          var LOCAL_DOWNLOAD_URL_RE = /^(?:blob|data):/i;
+          var PROTOCOL_RELATIVE_RE = /^[\/\\]{2}/;
+          var FORBIDDEN_TAG_RE = /^(?:iframe|frame|object|embed)$/i;
+          var XLINK_NS = 'http://www.w3.org/1999/xlink';
+          var origPreventDefault = Event.prototype.preventDefault;
+          var origStopPropagation = Event.prototype.stopPropagation;
+          var origStopImmediatePropagation =
+              Event.prototype.stopImmediatePropagation;
+          var origAddEventListener = EventTarget.prototype.addEventListener;
+          var origRemoveEventListener =
+              EventTarget.prototype.removeEventListener;
+          var origWindowStop = window.stop ? window.stop.bind(window) : null;
+          var origElementRemove = Element.prototype.remove;
+          var origGetAttribute = Element.prototype.getAttribute;
+          var origGetAttributeNS = Element.prototype.getAttributeNS;
+          var origHasAttribute = Element.prototype.hasAttribute;
+          var origHasAttributeNS = Element.prototype.hasAttributeNS;
+          var origSetAttribute = Element.prototype.setAttribute;
+          var origSetAttributeNS = Element.prototype.setAttributeNS;
+          var origSetAttributeNode = Element.prototype.setAttributeNode;
+          var origSetAttributeNodeNS = Element.prototype.setAttributeNodeNS;
+          var origRemoveAttribute = Element.prototype.removeAttribute;
+          var origRemoveAttributeNS = Element.prototype.removeAttributeNS;
+          var origComposedPath = Event.prototype.composedPath;
+          var origCreateElement = Document.prototype.createElement;
+          var origCreateElementNS = Document.prototype.createElementNS;
+          var validatingEvents =
+              typeof WeakSet !== 'undefined' ? new WeakSet() : null;
+          var activeDeferredListeners = null;
+          var inProgrammaticClick = 0;
+
+          function isLinkElement(el) {
+            var tag = el && el.tagName && el.tagName.toLowerCase();
+            return tag === 'a' || tag === 'area';
+          }
+
+          function hasLinkHref(link) {
+            return origHasAttribute.call(link, 'href') ||
+                origHasAttributeNS.call(link, XLINK_NS, 'href');
+          }
+
+          // Returns the href of an HTML or SVG link, which may only have the
+          // legacy xlink:href attribute.
+          function getLinkHref(link) {
+            return origGetAttribute.call(link, 'href') ||
+                origGetAttributeNS.call(link, XLINK_NS, 'href');
+          }
+
+          function removeLinkHref(link) {
+            origRemoveAttribute.call(link, 'href');
+            origRemoveAttributeNS.call(link, XLINK_NS, 'href');
+          }
+
+          // Returns whether the link downloads a file that the app created,
+          // which doesn't send data to other sites.
+          function isLocalDownloadLink(link, href) {
+            return origHasAttribute.call(link, 'download') &&
+                LOCAL_DOWNLOAD_URL_RE.test(href);
+          }
+
+          function isRefreshValue(val) {
+            return String(val || '').trim().toLowerCase() === 'refresh';
+          }
+
+          function purgeMetaRefresh(root) {
+            if (!root || !root.querySelectorAll) return;
+            var metas = root.querySelectorAll('meta[http-equiv]');
+            for (var i = 0; i < metas.length; i++) {
+              if (isRefreshValue(
+                  origGetAttribute.call(metas[i], 'http-equiv'))) {
+                origElementRemove.call(metas[i]);
+              }
+            }
+            var frames = root.querySelectorAll('iframe, frame, object, embed');
+            for (var j = 0; j < frames.length; j++) {
+              origElementRemove.call(frames[j]);
+            }
+          }
+
+          function getParentOrHost(node) {
+            if (!node) return null;
+            if (node.parentElement) return node.parentElement;
+            var parent = node.parentNode;
+            return parent && parent.host ? parent.host : null;
+          }
+
+          function findLinkFromNode(startNode, requireHref) {
+            var el = startNode;
+            while (el && el !== document) {
+              if (isLinkElement(el) && (!requireHref || hasLinkHref(el))) {
+                return el;
+              }
+              el = getParentOrHost(el);
+            }
+            return null;
+          }
+
+          function findLinkFromEvent(e) {
+            if (origComposedPath) {
+              try {
+                var path = origComposedPath.call(e);
+                for (var i = 0; i < path.length; i++) {
+                  var node = path[i];
+                  if (isLinkElement(node) && hasLinkHref(node)) {
+                    return node;
+                  }
+                }
+              } catch (err) {}
+            }
+            return findLinkFromNode(e.target, true);
+          }
+
+          // Keeps the app from opening popups, navigating its frame, and
+          // adding meta refresh tags. document.open() keeps the window, its
+          // prototypes, and the document, so these are installed once per
+          // frame rather than on every render.
+          function installNavigationGuards() {
+            try {
+              Object.defineProperty(window, 'open', {
+                value: function() {
+                  return null;
+                },
+                writable: false,
+                configurable: false
+              });
+            } catch (err) {
+              window.open = function() {
+                return null;
+              };
+            }
+            if (window.navigation && window.navigation.addEventListener) {
+              origAddEventListener.call(
+                  window.navigation, 'navigate', function(e) {
+                    if (!e.cancelable || e.destination.sameDocument) return;
+                    if (e.downloadRequest !== null &&
+                        LOCAL_DOWNLOAD_URL_RE.test(e.destination.url)) {
+                      return;
+                    }
+                    origPreventDefault.call(e);
+                  }, true);
+            }
+            var iframeWinDesc = typeof HTMLIFrameElement !== 'undefined' &&
+                Object.getOwnPropertyDescriptor(
+                    HTMLIFrameElement.prototype, 'contentWindow');
+            if (iframeWinDesc && iframeWinDesc.get) {
+              Object.defineProperty(
+                  HTMLIFrameElement.prototype, 'contentWindow', {
+                    get: function() {
+                      return null;
+                    },
+                    configurable: false,
+                    enumerable: true
+                  });
+            }
+            var iframeDocDesc = typeof HTMLIFrameElement !== 'undefined' &&
+                Object.getOwnPropertyDescriptor(
+                    HTMLIFrameElement.prototype, 'contentDocument');
+            if (iframeDocDesc && iframeDocDesc.get) {
+              Object.defineProperty(
+                  HTMLIFrameElement.prototype, 'contentDocument', {
+                    get: function() {
+                      return null;
+                    },
+                    configurable: false,
+                    enumerable: true
+                  });
+            }
+            Document.prototype.createElement = function(tagName, options) {
+              if (FORBIDDEN_TAG_RE.test(String(tagName || ''))) {
+                return origCreateElement.call(this, 'div', options);
+              }
+              return origCreateElement.apply(this, arguments);
+            };
+            if (origCreateElementNS) {
+              Document.prototype.createElementNS = function(ns, qName, opts) {
+                var local = String(qName || '').split(':').pop();
+                if (FORBIDDEN_TAG_RE.test(local)) {
+                  return origCreateElement.call(this, 'div');
+                }
+                return origCreateElementNS.apply(this, arguments);
+              };
+            }
+            var origClick = HTMLElement.prototype.click;
+            HTMLElement.prototype.click = function() {
+              var link = findLinkFromNode(this, true);
+              if (link) {
+                var clickHref = (getLinkHref(link) || '').trim();
+                if (!clickHref.startsWith('#') &&
+                    !isLocalDownloadLink(link, clickHref)) {
+                  return;
+                }
+              }
+              inProgrammaticClick++;
+              try {
+                return origClick.apply(this, arguments);
+              } finally {
+                inProgrammaticClick--;
+              }
+            };
+            function isMetaRefreshAttr(el, name, value) {
+              return el && el.tagName &&
+                  el.tagName.toLowerCase() === 'meta' &&
+                  String(name || '').trim().toLowerCase() === 'http-equiv' &&
+                  isRefreshValue(value);
+            }
+            function validateIfActiveLink(el) {
+              if (!activeDeferredListeners || !isLinkElement(el) ||
+                  !hasLinkHref(el)) {
+                return;
+              }
+              var curHref = (getLinkHref(el) || '').trim();
+              if (!curHref.startsWith('#')) {
+                handleLiquidExternalLink(
+                    activeDeferredListeners.event, el, curHref,
+                    activeDeferredListeners.programmatic);
+              }
+            }
+            Element.prototype.setAttribute = function(name, value) {
+              if (isMetaRefreshAttr(this, name, value)) {
+                origElementRemove.call(this);
+                return;
+              }
+              var res = origSetAttribute.apply(this, arguments);
+              if (String(name || '').toLowerCase() === 'href') {
+                validateIfActiveLink(this);
+              }
+              return res;
+            };
+            if (origSetAttributeNS) {
+              Element.prototype.setAttributeNS = function(ns, name, value) {
+                var local = String(name || '');
+                if (local.includes(':')) local = local.split(':').pop();
+                if (isMetaRefreshAttr(this, local, value)) {
+                  origElementRemove.call(this);
+                  return;
+                }
+                var res = origSetAttributeNS.apply(this, arguments);
+                if (local.toLowerCase() === 'href') {
+                  validateIfActiveLink(this);
+                }
+                return res;
+              };
+            }
+            if (origSetAttributeNode) {
+              Element.prototype.setAttributeNode = function(attr) {
+                if (attr && isMetaRefreshAttr(this, attr.name, attr.value)) {
+                  origElementRemove.call(this);
+                  return null;
+                }
+                var res = origSetAttributeNode.apply(this, arguments);
+                if (attr && String(attr.name || '').toLowerCase() === 'href') {
+                  validateIfActiveLink(this);
+                }
+                return res;
+              };
+            }
+            if (origSetAttributeNodeNS) {
+              Element.prototype.setAttributeNodeNS = function(attr) {
+                var name = attr && (attr.localName || attr.name);
+                if (attr && isMetaRefreshAttr(this, name, attr.value)) {
+                  origElementRemove.call(this);
+                  return null;
+                }
+                var res = origSetAttributeNodeNS.apply(this, arguments);
+                if (String(name || '').toLowerCase() === 'href') {
+                  validateIfActiveLink(this);
+                }
+                return res;
+              };
+            }
+            function wrapHrefSetter(ctor) {
+              if (!ctor || !ctor.prototype) return;
+              var hrefDesc = Object.getOwnPropertyDescriptor(
+                  ctor.prototype, 'href');
+              if (hrefDesc && hrefDesc.set) {
+                Object.defineProperty(ctor.prototype, 'href', {
+                  get: hrefDesc.get,
+                  set: function(value) {
+                    hrefDesc.set.call(this, value);
+                    validateIfActiveLink(this);
+                  },
+                  configurable: true,
+                  enumerable: true
+                });
+              }
+            }
+            if (typeof HTMLAnchorElement !== 'undefined') {
+              wrapHrefSetter(HTMLAnchorElement);
+            }
+            if (typeof HTMLAreaElement !== 'undefined') {
+              wrapHrefSetter(HTMLAreaElement);
+            }
+            if (typeof HTMLMetaElement !== 'undefined') {
+              var desc = Object.getOwnPropertyDescriptor(
+                  HTMLMetaElement.prototype, 'httpEquiv');
+              if (desc && desc.set) {
+                Object.defineProperty(HTMLMetaElement.prototype, 'httpEquiv', {
+                  get: desc.get,
+                  set: function(value) {
+                    if (isRefreshValue(value)) {
+                      origElementRemove.call(this);
+                      return;
+                    }
+                    desc.set.call(this, value);
+                  },
+                  configurable: true,
+                  enumerable: true
+                });
+              }
+            }
+            Event.prototype.stopPropagation = function() {
+              if (validatingEvents && validatingEvents.has(this)) {
+                return;
+              }
+              return origStopPropagation.apply(this, arguments);
+            };
+            Event.prototype.stopImmediatePropagation = function() {
+              if (validatingEvents && validatingEvents.has(this)) {
+                return;
+              }
+              return origStopImmediatePropagation.apply(this, arguments);
+            };
+            var cancelBubbleDesc = Object.getOwnPropertyDescriptor(
+                Event.prototype, 'cancelBubble');
+            if (cancelBubbleDesc && cancelBubbleDesc.set) {
+              Object.defineProperty(Event.prototype, 'cancelBubble', {
+                get: cancelBubbleDesc.get,
+                set: function(val) {
+                  if (val && validatingEvents && validatingEvents.has(this)) {
+                    return;
+                  }
+                  cancelBubbleDesc.set.call(this, val);
+                },
+                configurable: true,
+                enumerable: true
+              });
+            }
+            function wrapAddEventListener(origFn) {
+              return function(type, listener, options) {
+                var res = origFn.apply(this, arguments);
+                if (activeDeferredListeners &&
+                    type === activeDeferredListeners.type) {
+                  origRemoveEventListener.call(
+                      window, activeDeferredListeners.type,
+                      activeDeferredListeners.fn, false);
+                  origAddEventListener.call(
+                      window, activeDeferredListeners.type,
+                      activeDeferredListeners.fn, false);
+                }
+                return res;
+              };
+            }
+            var origWinAdd = window.addEventListener || origAddEventListener;
+            EventTarget.prototype.addEventListener =
+                wrapAddEventListener(origAddEventListener);
+            if (typeof Window !== 'undefined' && Window.prototype) {
+              try {
+                Window.prototype.addEventListener =
+                    wrapAddEventListener(origWinAdd);
+              } catch (err) {}
+            }
+            try {
+              window.addEventListener = wrapAddEventListener(origWinAdd);
+            } catch (err) {}
+            function observeMutations(target) {
+              if (!target || typeof MutationObserver === 'undefined') return;
+              new MutationObserver(function(mutations) {
+                if (activeDeferredListeners) {
+                  for (var i = 0; i < mutations.length; i++) {
+                    var m = mutations[i];
+                    if (m.type === 'attributes' &&
+                        isLinkElement(m.target) &&
+                        hasLinkHref(m.target)) {
+                      var mHref = (getLinkHref(m.target) || '').trim();
+                      if (!mHref.startsWith('#')) {
+                        handleLiquidExternalLink(
+                            activeDeferredListeners.event, m.target, mHref,
+                            activeDeferredListeners.programmatic);
+                      }
+                    }
+                  }
+                }
+                purgeMetaRefresh(target);
+              }).observe(target, {
+                childList: true,
+                subtree: true,
+                attributes: true,
+                attributeFilter: ['http-equiv', 'href']
+              });
+            }
+            observeMutations(document);
+            if (Element.prototype.attachShadow) {
+              var origAttachShadow = Element.prototype.attachShadow;
+              Element.prototype.attachShadow = function() {
+                var sr = origAttachShadow.apply(this, arguments);
+                observeMutations(sr);
+                return sr;
+              };
+            }
+          }
+
+          // Returns the URL of an absolute or protocol-relative href, or null.
+          function parseAbsoluteUrl(href) {
+            var candidate =
+                PROTOCOL_RELATIVE_RE.test(href) ? 'https:' + href : href;
+            try {
+              return new URL(candidate);
+            } catch (err) {
+              return null;
+            }
+          }
+
+          // Opens the link in a new tab through the Google redirector, which
+          // warns users before they leave for another site.
+          function routeThroughRedirector(link, url) {
+            var redirectUrl = url.href;
+            if (url.origin !== 'https://www.google.com' ||
+                url.pathname !== '/url' ||
+                !url.searchParams.has('q')) {
+              redirectUrl = 'https://www.google.com/url?q=' +
+                  encodeURIComponent(url.href);
+            }
+            origSetAttribute.call(link, 'href', redirectUrl);
+            origRemoveAttributeNS.call(link, XLINK_NS, 'href');
+            origSetAttribute.call(link, 'target', '_blank');
+            origSetAttribute.call(link, 'rel', 'noopener noreferrer');
+          }
+
+          // Lets Liquid App links open web pages only through the redirector,
+          // and blocks links with other protocols, such as javascript:.
+          // Context menu events rewrite or remove the link attribute so that
+          // "Open link in new tab" also goes through the redirector or is
+          // disabled.
+          function handleLiquidExternalLink(e, link, href, programmatic) {
+            if (isLocalDownloadLink(link, href)) return;
+            if (programmatic || inProgrammaticClick > 0) {
+              removeLinkHref(link);
+              origPreventDefault.call(e);
+              origStopPropagation.call(e);
+              return;
+            }
+            var url = parseAbsoluteUrl(href);
+            var protocol = url ? url.protocol : '';
+            if (protocol === 'http:' || protocol === 'https:') {
+              routeThroughRedirector(link, url);
+            } else if (protocol !== 'mailto:' && protocol !== 'tel:') {
+              if (e.type === 'contextmenu') {
+                removeLinkHref(link);
+              } else {
+                origPreventDefault.call(e);
+                origStopPropagation.call(e);
+              }
+            }
+          }
+
+          function validateLiquidLinkAfterBubble(e, anchor, programmatic) {
+            if (validatingEvents) {
+              validatingEvents.add(e);
+            }
+            var state = {
+              type: e.type,
+              fn: onBubble,
+              event: e,
+              programmatic: programmatic
+            };
+            activeDeferredListeners = state;
+            function checkTarget(ev) {
+              var targetLink = anchor || findLinkFromEvent(ev);
+              if (!targetLink || !hasLinkHref(targetLink)) return;
+              var latestHref = (getLinkHref(targetLink) || '').trim();
+              if (!latestHref.startsWith('#')) {
+                handleLiquidExternalLink(
+                    ev, targetLink, latestHref, programmatic);
+              }
+            }
+            Promise.resolve().then(function() {
+              checkTarget(e);
+              if (activeDeferredListeners === state) {
+                activeDeferredListeners = null;
+              }
+            });
+            function onBubble(ev) {
+              origRemoveEventListener.call(window, ev.type, onBubble, false);
+              checkTarget(ev);
+            }
+            origAddEventListener.call(window, e.type, onBubble, false);
+          }
+
+          function handleLinkClick(e) {
+            var programmatic = inProgrammaticClick > 0;
+            // Find the nearest ancestor link (handles nested icons, spans,
+            // svgs, and shadow DOM).
+            var anchor = findLinkFromEvent(e);
+            if (!anchor) {
+              if (isLiquid) {
+                validateLiquidLinkAfterBubble(e, null, programmatic);
+              }
+              return;
+            }
+
+            if (isLiquid) {
+              validateLiquidLinkAfterBubble(e, anchor, programmatic);
+            }
+            var href = (getLinkHref(anchor) || '').trim();
+            if (!href.startsWith('#')) {
+              if (isLiquid) {
+                handleLiquidExternalLink(e, anchor, href, programmatic);
+              }
+              return;
+            }
+            if (e.type === 'contextmenu') return;
+
+            // Prevent default <base target="_blank"> navigation to a new blank tab.
+            origPreventDefault.call(e);
+            if (!isLiquid) {
+              origStopPropagation.call(e);
+            }
+
+            // Handle empty anchor or top anchor.
+            if (href === '#' || href === '#top') {
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+              return;
+            }
+
+            // Resolve target element by id, falling back to legacy name attribute.
+            var targetId = href.slice(1);
+            try {
+              targetId = decodeURIComponent(targetId);
+            } catch (err) {}
+
+            var targetEl = document.getElementById(targetId);
+            if (!targetEl) {
+              try {
+                var escaped = window.CSS && CSS.escape ? CSS.escape(targetId) : targetId.replace(/["\\]/g, '\\$&');
+                targetEl = document.querySelector('[name="' + escaped + '"]');
+              } catch (err) {}
+            }
+
+            // Smoothly scroll to the target within the embed and update URL hash history.
+            if (targetEl) {
+              targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              if (window.history && window.history.pushState) {
+                window.history.pushState(null, '', href);
+              }
+            }
+          }
+
+          function initRender(nextIsLiquid) {
+            isLiquid = isLiquid || !!nextIsLiquid;
+            if (isLiquid) {
+              if (!guardsInstalled) {
+                guardsInstalled = true;
+                installNavigationGuards();
+              } else {
+                try {
+                  window.addEventListener =
+                      EventTarget.prototype.addEventListener;
+                } catch (err) {}
+              }
+              // document.open() removes the window's listeners, so this is
+              // added on every render.
+              origAddEventListener.call(window, 'beforeunload', function(e) {
+                origPreventDefault.call(e);
+                if (origWindowStop) {
+                  origWindowStop();
+                }
+              }, true);
+              purgeMetaRefresh(document);
+            }
+            // Listen during capturing phase to preempt <base target="_blank">.
+            origAddEventListener.call(
+                document, 'click', handleLinkClick, true);
+            if (isLiquid) {
+              origAddEventListener.call(
+                  document, 'auxclick', handleLinkClick, true);
+              origAddEventListener.call(
+                  document, 'contextmenu', handleLinkClick, true);
+            }
+          }
+
+          try {
+            Object.defineProperty(window, '__atariInitRender', {
+              value: initRender,
+              writable: false,
+              configurable: false
+            });
+          } catch (err) {
+            window.__atariInitRender = initRender;
+          }
+          initRender(false);
+        })();
+      </script>
+    
+
+
+
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Llista MF / NF / MB / MV / MM / NM / NV – Enllaços al DIEC (granment validat)</title>
+<style>
+body{font-family:system-ui,-apple-system,Segoe UI,Roboto,'Noto Sans',Arial;background:#fafafa;color:#111827;padding:24px}
+h1{margin:0 0 6px;font-weight:900}
+.muted{color:#6b7280}
+section{background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:16px;margin:16px 0}
+h2{margin:0 0 8px}
+.tag{display:inline-block;border-radius:999px;background:#111827;color:#fff;padding:2px 10px;font-size:12px;margin-left:8px}
+.item{display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px dashed #e5e7eb}
+.item:last-child{border-bottom:none}
+.word{font-weight:700}
+.meta{font-size:12px;color:#6b7280;margin-left:8px}
+.badge-ok{background:#10b981;color:#fff;border-radius:6px;padding:2px 6px;font-size:12px;margin-left:8px}
+a{color:#0ea5e9;text-decoration:none}
+a:hover{text-decoration:underline}
+.small{font-size:12px;color:#6b7280}
+</style>
+</head>
+<body>
+<h1>Llista MF / NF / MB / MV / MM / NM / NV</h1>
+<p class="muted">Cada mot enllaça a la <strong>consulta bàsica del DIEC2</strong>. S’ha <strong>validat «granment»</strong> com a entrada del DIEC.</p>
+<section>
+<h2>MF <span class="tag">10 paraules</span></h2>
+<div class="item"><div><span class="word">àmfora</span> — <code>mf</code></div><div><span class="badge-ok">✅ DIEC</span> · <a href="https://dlc.iec.cat/results.asp?txtEntrada=%C3%A0mfora" target="_blank" rel="noopener">DIEC</a></div></div>
+<div class="item"><div><span class="word">pamflet</span> — <code>mf</code></div><div><span class="badge-ok">✅ DIEC</span> · <a href="https://dlc.iec.cat/results.asp?txtEntrada=pamflet" target="_blank" rel="noopener">DIEC</a></div></div>
+<div class="item"><div><span class="word">triomf</span> — <code>mf</code></div><div><span class="badge-ok">✅ DIEC</span> · <a href="https://dlc.iec.cat/results.asp?txtEntrada=triomf" target="_blank" rel="noopener">DIEC</a></div></div>
+<div class="item"><div><span class="word">simfonia</span> — <code>mf</code></div><div><span class="badge-ok">✅ DIEC</span> · <a href="https://dlc.iec.cat/results.asp?txtEntrada=simfonia" target="_blank" rel="noopener">DIEC</a></div></div>
+<div class="item"><div><span class="word">èmfasi</span> — <code>mf</code></div><div><span class="badge-ok">✅ DIEC</span> · <a href="https://dlc.iec.cat/results.asp?txtEntrada=%C3%A8mfasi" target="_blank" rel="noopener">DIEC</a></div></div>
+<div class="item"><div><span class="word">paranimf</span> — <code>mf</code> <span class="meta">(segueix la regla general d'acabament en nasal + f)</span></div><div><span class="badge-ok">✅ DIEC</span> · <a href="https://dlc.iec.cat/results.asp?txtEntrada=paranimf" target="_blank" rel="noopener">DIEC</a></div></div>
+<div class="item"><div><span class="word">simfònic</span> — <code>mf</code></div><div><span class="badge-ok">✅ DIEC</span> · <a href="https://dlc.iec.cat/results.asp?txtEntrada=simf%C3%B2nic" target="_blank" rel="noopener">DIEC</a></div></div>
+<div class="item"><div><span class="word">triomfador</span> — <code>mf</code></div><div><span class="badge-ok">✅ DIEC</span> · <a href="https://dlc.iec.cat/results.asp?txtEntrada=triomfador" target="_blank" rel="noopener">DIEC</a></div></div>
+<div class="item"><div><span class="word">triomfar</span> — <code>mf</code></div><div><span class="badge-ok">✅ DIEC</span> · <a href="https://dlc.iec.cat/results.asp?txtEntrada=triomfar" target="_blank" rel="noopener">DIEC</a></div></div>
+<div class="item"><div><span class="word">triomfalment</span> — <code>mf</code></div><div><span class="badge-ok">✅ DIEC</span> · <a href="https://dlc.iec.cat/results.asp?txtEntrada=triomfalment" target="_blank" rel="noopener">DIEC</a></div></div>
+</section>
+<section>
+<h2>NF <span class="tag">30 paraules</span></h2>
+<div class="item"><div><span class="word">confessar</span> — <code>nf</code></div><div><span class="badge-ok">✅ DIEC</span> · <a href="https://dlc.iec.cat/results.asp?txtEntrada=confessar" target="_blank" rel="noopener">DIEC</a></div></div>
+<div class="item"><div><span class="word">conflicte</span> — <code>nf</code></div><div><span class="badge-ok">✅ DIEC</span> · <a href="https://dlc.iec.cat/results.asp?txtEntrada=conflicte" target="_blank" rel="noopener">DIEC</a></div></div>
+<div class="item"><div><span class="word">enfilar</span> — <code>nf</code></div><div><span class="badge-ok">✅ DIEC</span> · <a href="https://dlc.iec.cat/results.asp?txtEntrada=enfilar" target="_blank" rel="noopener">DIEC</a></div></div>
+<div class="item"><div><span class="word">enfosquir</span> — <code>nf</code></div><div><span class="badge-ok">✅ DIEC</span> · <a href="https://dlc.iec.cat/results.asp?txtEntrada=enfosquir" target="_blank" rel="noopener">DIEC</a></div></div>
+<div class="item"><div><span class="word">infinit</span> — <code>nf</code> <span class="meta">(in- + f)</span></div><div><span class="badge-ok">✅ DIEC</span> · <a href="https://dlc.iec.cat/results.asp?txtEntrada=infinit" target="_blank" rel="noopener">DIEC</a></div></div>
+<div class="item"><div><span class="word">infart</span> — <code>nf</code> <span class="meta">(in- + f)</span></div><div><span class="badge-ok">✅ DIEC</span> · <a href="https://dlc.iec.cat/results.asp?txtEntrada=infart" target="_blank" rel="noopener">DIEC</a></div></div>
+<div class="item"><div><span class="word">fanfarró</span> — <code>nf</code></div><div><span class="badge-ok">✅ DIEC</span> · <a href="https://dlc.iec.cat/results.asp?txtEntrada=fanfarr%C3%B3" target="_blank" rel="noopener">DIEC</a></div></div>
+<div class="item"><div><span class="word">fanfàrria</span> — <code>nf</code></div><div><span class="badge-ok">✅ DIEC</span> · <a href="https://dlc.iec.cat/results.asp?txtEntrada=fanf%C3%A0rria" target="_blank" rel="noopener">DIEC</a></div></div>
+<div class="item"><div><span class="word">infecció</span> — <code>nf</code> <span class="meta">(in- + f)</span></div><div><span class="badge-ok">✅ DIEC</span> · <a href="https://dlc.iec.cat/results.asp?txtEntrada=infecci%C3%B3" target="_blank" rel="noopener">DIEC</a></div></div>
+<div class="item"><div><span class="word">informe</span> — <code>nf</code> <span class="meta">(in- + f)</span></div><div><span class="badge-ok">✅ DIEC</span> · <a href="https://dlc.iec.cat/results.asp?txtEntrada=informe" target="_blank" rel="noopener">DIEC</a></div></div>
+<div class="item"><div><span class="word">enfortir</span> — <code>nf</code></div><div><span class="badge-ok">✅ DIEC</span> · <a href="https://dlc.iec.cat/results.asp?txtEntrada=enfortir" target="_blank" rel="noopener">DIEC</a></div></div>
+<div class="item"><div><span class="word">conformar</span> — <code>nf</code></div><div><span class="badge-ok">✅ DIEC</span> · <a href="https://dlc.iec.cat/results.asp?txtEntrada=conformar" target="_blank" rel="noopener">DIEC</a></div></div>
+<div class="item"><div><span class="word">enfadat</span> — <code>nf</code></div><div><span class="badge-ok">✅ DIEC</span> · <a href="https://dlc.iec.cat/results.asp?txtEntrada=enfadat" target="_blank" rel="noopener">DIEC</a></div></div>
+<div class="item"><div><span class="word">infermeria</span> — <code>nf</code></div><div><span class="badge-ok">✅ DIEC</span> · <a href="https://dlc.iec.cat/results.asp?txtEntrada=infermeria" target="_blank" rel="noopener">DIEC</a></div></div>
+<div class="item"><div><span class="word">enfonsar</span> — <code>nf</code></div><div><span class="badge-ok">✅ DIEC</span> · <a href="https://dlc.iec.cat/results.asp?txtEntrada=enfonsar" target="_blank" rel="noopener">DIEC</a></div></div>
+<div class="item"><div><span class="word">confondre</span> — <code>nf</code></div><div><span class="badge-ok">✅ DIEC</span> · <a href="https://dlc.iec.cat/results.asp?txtEntrada=confondre" target="_blank" rel="noopener">DIEC</a></div></div>
+<div class="item"><div><span class="word">infondre</span> — <code>nf</code> <span class="meta">(in- + f)</span></div><div><span class="badge-ok">✅ DIEC</span> · <a href="https://dlc.iec.cat/results.asp?txtEntrada=infondre" target="_blank" rel="noopener">DIEC</a></div></div>
+<div class="item"><div><span class="word">enfarinar</span> — <code>nf</code></div><div><span class="badge-ok">✅ DIEC</span> · <a href="https://dlc.iec.cat/results.asp?txtEntrada=enfarinar" target="_blank" rel="noopener">DIEC</a></div></div>
+<div class="item"><div><span class="word">enfocar</span> — <code>nf</code></div><div><span class="badge-ok">✅ DIEC</span> · <a href="https://dlc.iec.cat/results.asp?txtEntrada=enfocar" target="_blank" rel="noopener">DIEC</a></div></div>
+<div class="item"><div><span class="word">enfront</span> — <code>nf</code></div><div><span class="badge-ok">✅ DIEC</span> · <a href="https://dlc.iec.cat/results.asp?txtEntrada=enfront" target="_blank" rel="noopener">DIEC</a></div></div>
+<div class="item"><div><span class="word">confits</span> — <code>nf</code></div><div><span class="badge-ok">✅ DIEC</span> · <a href="https://dlc.iec.cat/results.asp?txtEntrada=confits" target="_blank" rel="noopener">DIEC</a></div></div>
+<div class="item"><div><span class="word">confés</span> — <code>nf</code></div><div><span class="badge-ok">✅ DIEC</span> · <a href="https://dlc.iec.cat/results.asp?txtEntrada=conf%C3%A9s" target="_blank" rel="noopener">DIEC</a></div></div>
+<div class="item"><div><span class="word">confús</span> — <code>nf</code></div><div><span class="badge-ok">✅ DIEC</span> · <a href="https://dlc.iec.cat/results.asp?txtEntrada=conf%C3%BAs" target="_blank" rel="noopener">DIEC</a></div></div>
+<div class="item"><div><span class="word">confia</span> — <code>nf</code></div><div><span class="badge-ok">✅ DIEC</span> · <a href="https://dlc.iec.cat/results.asp?txtEntrada=confia" target="_blank" rel="noopener">DIEC</a></div></div>
+<div class="item"><div><span class="word">confiava</span> — <code>nf</code></div><div><span class="badge-ok">✅ DIEC</span> · <a href="https://dlc.iec.cat/results.asp?txtEntrada=confiava" target="_blank" rel="noopener">DIEC</a></div></div>
+<div class="item"><div><span class="word">conferència</span> — <code>nf</code></div><div><span class="badge-ok">✅ DIEC</span> · <a href="https://dlc.iec.cat/results.asp?txtEntrada=confer%C3%A8ncia" target="_blank" rel="noopener">DIEC</a></div></div>
+<div class="item"><div><span class="word">conferenciant</span> — <code>nf</code></div><div><span class="badge-ok">✅ DIEC</span> · <a href="https://dlc.iec.cat/results.asp?txtEntrada=conferenciant" target="_blank" rel="noopener">DIEC</a></div></div>
+<div class="item"><div><span class="word">influència</span> — <code>nf</code> <span class="meta">(in- + f)</span></div><div><span class="badge-ok">✅ DIEC</span> · <a href="https://dlc.iec.cat/results.asp?txtEntrada=influ%C3%A8ncia" target="_blank" rel="noopener">DIEC</a></div></div>
+<div class="item"><div><span class="word">informació</span> — <code>nf</code> <span class="meta">(in- + f)</span></div><div><span class="badge-ok">✅ DIEC</span> · <a href="https://dlc.iec.cat/results.asp?txtEntrada=informaci%C3%B3" target="_blank" rel="noopener">DIEC</a></div></div>
+<div class="item"><div><span class="word">infinitiu</span> — <code>nf</code> <span class="meta">(in- + f)</span></div><div><span class="badge-ok">✅ DIEC</span> · <a href="https://dlc.iec.cat/results.asp?txtEntrada=infinitiu" target="_blank" rel="noopener">DIEC</a></div></div>
+</section>
+<section>
+<h2>MB <span class="tag">12 paraules</span></h2>
+<div class="item"><div><span class="word">ambaixada</span> — <code>mb</code></div><div><span class="badge-ok">✅ DIEC</span> · <a href="https://dlc.iec.cat/results.asp?txtEntrada=ambaixada" target="_blank" rel="noopener">DIEC</a></div></div>
+<div class="item"><div><span class="word">ambició</span> — <code>mb</code></div><div><span class="badge-ok">✅ DIEC</span> · <a href="https://dlc.iec.cat/results.asp?txtEntrada=ambici%C3%B3" target="_blank" rel="noopener">DIEC</a></div></div>
+<div class="item"><div><span class="word">bombeta</span> — <code>mb</code></div><div><span class="badge-ok">✅ DIEC</span> · <a href="https://dlc.iec.cat/results.asp?txtEntrada=bombeta" target="_blank" rel="noopener">DIEC</a></div></div>
+<div class="item"><div><span class="word">combatre</span> — <code>mb</code></div><div><span class="badge-ok">✅ DIEC</span> · <a href="https://dlc.iec.cat/results.asp?txtEntrada=combatre" target="_blank" rel="noopener">DIEC</a></div></div>
+<div class="item"><div><span class="word">embellir</span> — <code>mb</code> <span class="meta">(tornar bonic)</span></div><div><span class="badge-ok">✅ DIEC</span> · <a href="https://dlc.iec.cat/results.asp?txtEntrada=embellir" target="_blank" rel="noopener">DIEC</a></div></div>
+<div class="item"><div><span class="word">embolcall</span> — <code>mb</code></div><div><span class="badge-ok">✅ DIEC</span> · <a href="https://dlc.iec.cat/results.asp?txtEntrada=embolcall" target="_blank" rel="noopener">DIEC</a></div></div>
+<div class="item"><div><span class="word">embolic</span> — <code>mb</code></div><div><span class="badge-ok">✅ DIEC</span> · <a href="https://dlc.iec.cat/results.asp?txtEntrada=embolic" target="_blank" rel="noopener">DIEC</a></div></div>
+<div class="item"><div><span class="word">embut</span> — <code>mb</code></div><div><span class="badge-ok">✅ DIEC</span> · <a href="https://dlc.iec.cat/results.asp?txtEntrada=embut" target="_blank" rel="noopener">DIEC</a></div></div>
+<div class="item"><div><span class="word">ombra</span> — <code>mb</code></div><div><span class="badge-ok">✅ DIEC</span> · <a href="https://dlc.iec.cat/results.asp?txtEntrada=ombra" target="_blank" rel="noopener">DIEC</a></div></div>
+<div class="item"><div><span class="word">també</span> — <code>mb</code></div><div><span class="badge-ok">✅ DIEC</span> · <a href="https://dlc.iec.cat/results.asp?txtEntrada=tamb%C3%A9" target="_blank" rel="noopener">DIEC</a></div></div>
+<div class="item"><div><span class="word">tombar</span> — <code>mb</code></div><div><span class="badge-ok">✅ DIEC</span> · <a href="https://dlc.iec.cat/results.asp?txtEntrada=tombar" target="_blank" rel="noopener">DIEC</a></div></div>
+<div class="item"><div><span class="word">embenar</span> — <code>mb</code></div><div><span class="badge-ok">✅ DIEC</span> · <a href="https://dlc.iec.cat/results.asp?txtEntrada=embenar" target="_blank" rel="noopener">DIEC</a></div></div>
+</section>
+<section>
+<h2>MV <span class="tag">2 paraules</span></h2>
+<div class="item"><div><span class="word">circumval·lació</span> — <code>mv</code></div><div><span class="badge-ok">✅ DIEC</span> · <a href="https://dlc.iec.cat/results.asp?txtEntrada=circumval%C2%B7laci%C3%B3" target="_blank" rel="noopener">DIEC</a></div></div>
+<div class="item"><div><span class="word">tramvia</span> — <code>mv</code></div><div><span class="badge-ok">✅ DIEC</span> · <a href="https://dlc.iec.cat/results.asp?txtEntrada=tramvia" target="_blank" rel="noopener">DIEC</a></div></div>
+</section>
+<section>
+<h2>MM <span class="tag">13 paraules</span></h2>
+<div class="item"><div><span class="word">emmagatzemar</span> — <code>mm</code></div><div><span class="badge-ok">✅ DIEC</span> · <a href="https://dlc.iec.cat/results.asp?txtEntrada=emmagatzemar" target="_blank" rel="noopener">DIEC</a></div></div>
+<div class="item"><div><span class="word">emmarcar</span> — <code>mm</code></div><div><span class="badge-ok">✅ DIEC</span> · <a href="https://dlc.iec.cat/results.asp?txtEntrada=emmarcar" target="_blank" rel="noopener">DIEC</a></div></div>
+<div class="item"><div><span class="word">emmirallar</span> — <code>mm</code></div><div><span class="badge-ok">✅ DIEC</span> · <a href="https://dlc.iec.cat/results.asp?txtEntrada=emmirallar" target="_blank" rel="noopener">DIEC</a></div></div>
+<div class="item"><div><span class="word">emmotllar</span> — <code>mm</code></div><div><span class="badge-ok">✅ DIEC</span> · <a href="https://dlc.iec.cat/results.asp?txtEntrada=emmotllar" target="_blank" rel="noopener">DIEC</a></div></div>
+<div class="item"><div><span class="word">emmudir</span> — <code>mm</code></div><div><span class="badge-ok">✅ DIEC</span> · <a href="https://dlc.iec.cat/results.asp?txtEntrada=emmudir" target="_blank" rel="noopener">DIEC</a></div></div>
+<div class="item"><div><span class="word">immaculat</span> — <code>mm</code> <span class="meta">(in- + m)</span></div><div><span class="badge-ok">✅ DIEC</span> · <a href="https://dlc.iec.cat/results.asp?txtEntrada=immaculat" target="_blank" rel="noopener">DIEC</a></div></div>
+<div class="item"><div><span class="word">immediat</span> — <code>mm</code> <span class="meta">(in- + m)</span></div><div><span class="badge-ok">✅ DIEC</span> · <a href="https://dlc.iec.cat/results.asp?txtEntrada=immediat" target="_blank" rel="noopener">DIEC</a></div></div>
+<div class="item"><div><span class="word">immens</span> — <code>mm</code> <span class="meta">(in- + m)</span></div><div><span class="badge-ok">✅ DIEC</span> · <a href="https://dlc.iec.cat/results.asp?txtEntrada=immens" target="_blank" rel="noopener">DIEC</a></div></div>
+<div class="item"><div><span class="word">immersió</span> — <code>mm</code> <span class="meta">(sota de l'aigua)</span></div><div><span class="badge-ok">✅ DIEC</span> · <a href="https://dlc.iec.cat/results.asp?txtEntrada=immersi%C3%B3" target="_blank" rel="noopener">DIEC</a></div></div>
+<div class="item"><div><span class="word">immoble</span> — <code>mm</code> <span class="meta">(in- + m)</span></div><div><span class="badge-ok">✅ DIEC</span> · <a href="https://dlc.iec.cat/results.asp?txtEntrada=immoble" target="_blank" rel="noopener">DIEC</a></div></div>
+<div class="item"><div><span class="word">immortal</span> — <code>mm</code> <span class="meta">(in- + m)</span></div><div><span class="badge-ok">✅ DIEC</span> · <a href="https://dlc.iec.cat/results.asp?txtEntrada=immortal" target="_blank" rel="noopener">DIEC</a></div></div>
+<div class="item"><div><span class="word">immunitat</span> — <code>mm</code> <span class="meta">(in- + m)</span></div><div><span class="badge-ok">✅ DIEC</span> · <a href="https://dlc.iec.cat/results.asp?txtEntrada=immunitat" target="_blank" rel="noopener">DIEC</a></div></div>
+<div class="item"><div><span class="word">immòbil</span> — <code>mm</code> <span class="meta">(in- + m)</span></div><div><span class="badge-ok">✅ DIEC</span> · <a href="https://dlc.iec.cat/results.asp?txtEntrada=imm%C3%B2bil" target="_blank" rel="noopener">DIEC</a></div></div>
+</section>
+<section>
+<h2>NM <span class="tag">3 paraules</span></h2>
+<div class="item"><div><span class="word">enmig</span> — <code>nm</code></div><div><span class="badge-ok">✅ DIEC</span> · <a href="https://dlc.iec.cat/results.asp?txtEntrada=enmig" target="_blank" rel="noopener">DIEC</a></div></div>
+<div class="item"><div><span class="word">granment</span> — <code>nm</code></div><div><span class="badge-ok">✅ DIEC</span> · <a href="https://dlc.iec.cat/results.asp?txtEntrada=granment" target="_blank" rel="noopener">DIEC</a></div></div>
+<div class="item"><div><span class="word">tanmateix</span> — <code>nm</code></div><div><span class="badge-ok">✅ DIEC</span> · <a href="https://dlc.iec.cat/results.asp?txtEntrada=tanmateix" target="_blank" rel="noopener">DIEC</a></div></div>
+</section>
+<section>
+<h2>NV <span class="tag">14 paraules</span></h2>
+<div class="item"><div><span class="word">envair</span> — <code>nv</code></div><div><span class="badge-ok">✅ DIEC</span> · <a href="https://dlc.iec.cat/results.asp?txtEntrada=envair" target="_blank" rel="noopener">DIEC</a></div></div>
+<div class="item"><div><span class="word">enveja</span> — <code>nv</code></div><div><span class="badge-ok">✅ DIEC</span> · <a href="https://dlc.iec.cat/results.asp?txtEntrada=enveja" target="_blank" rel="noopener">DIEC</a></div></div>
+<div class="item"><div><span class="word">envellir</span> — <code>nv</code> <span class="meta">(fer-se gran)</span></div><div><span class="badge-ok">✅ DIEC</span> · <a href="https://dlc.iec.cat/results.asp?txtEntrada=envellir" target="_blank" rel="noopener">DIEC</a></div></div>
+<div class="item"><div><span class="word">enviar</span> — <code>nv</code></div><div><span class="badge-ok">✅ DIEC</span> · <a href="https://dlc.iec.cat/results.asp?txtEntrada=enviar" target="_blank" rel="noopener">DIEC</a></div></div>
+<div class="item"><div><span class="word">envoltar</span> — <code>nv</code></div><div><span class="badge-ok">✅ DIEC</span> · <a href="https://dlc.iec.cat/results.asp?txtEntrada=envoltar" target="_blank" rel="noopener">DIEC</a></div></div>
+<div class="item"><div><span class="word">envàs</span> — <code>nv</code></div><div><span class="badge-ok">✅ DIEC</span> · <a href="https://dlc.iec.cat/results.asp?txtEntrada=env%C3%A0s" target="_blank" rel="noopener">DIEC</a></div></div>
+<div class="item"><div><span class="word">invadir</span> — <code>nv</code> <span class="meta">(in- + v)</span></div><div><span class="badge-ok">✅ DIEC</span> · <a href="https://dlc.iec.cat/results.asp?txtEntrada=invadir" target="_blank" rel="noopener">DIEC</a></div></div>
+<div class="item"><div><span class="word">invenció</span> — <code>nv</code> <span class="meta">(in- + v)</span></div><div><span class="badge-ok">✅ DIEC</span> · <a href="https://dlc.iec.cat/results.asp?txtEntrada=invenci%C3%B3" target="_blank" rel="noopener">DIEC</a></div></div>
+<div class="item"><div><span class="word">inventar</span> — <code>nv</code> <span class="meta">(in- + v)</span></div><div><span class="badge-ok">✅ DIEC</span> · <a href="https://dlc.iec.cat/results.asp?txtEntrada=inventar" target="_blank" rel="noopener">DIEC</a></div></div>
+<div class="item"><div><span class="word">inversemblant</span> — <code>nv</code> <span class="meta">(in- + v)</span></div><div><span class="badge-ok">✅ DIEC</span> · <a href="https://dlc.iec.cat/results.asp?txtEntrada=inversemblant" target="_blank" rel="noopener">DIEC</a></div></div>
+<div class="item"><div><span class="word">invisible</span> — <code>nv</code> <span class="meta">(in- + v)</span></div><div><span class="badge-ok">✅ DIEC</span> · <a href="https://dlc.iec.cat/results.asp?txtEntrada=invisible" target="_blank" rel="noopener">DIEC</a></div></div>
+<div class="item"><div><span class="word">invocar</span> — <code>nv</code> <span class="meta">(in- + v)</span></div><div><span class="badge-ok">✅ DIEC</span> · <a href="https://dlc.iec.cat/results.asp?txtEntrada=invocar" target="_blank" rel="noopener">DIEC</a></div></div>
+<div class="item"><div><span class="word">invàlid</span> — <code>nv</code> <span class="meta">(in- + v)</span></div><div><span class="badge-ok">✅ DIEC</span> · <a href="https://dlc.iec.cat/results.asp?txtEntrada=inv%C3%A0lid" target="_blank" rel="noopener">DIEC</a></div></div>
+<div class="item"><div><span class="word">inversió</span> — <code>nv</code> <span class="meta">(diners/capital)</span></div><div><span class="badge-ok">✅ DIEC</span> · <a href="https://dlc.iec.cat/results.asp?txtEntrada=inversi%C3%B3" target="_blank" rel="noopener">DIEC</a></div></div>
+</section>
+<p class="small">Verificació puntual amb el DIEC2 en línia.</p>
+
+      <script>
+        (function() {
+          // The root element's background fills the whole page. As in CSS,
+          // the body's background is used when the root element has none.
+          function getPageBackgroundColor() {
+            var docStyle = window.getComputedStyle(document.documentElement);
+            var color = docStyle.backgroundColor;
+            if ((color === 'rgba(0, 0, 0, 0)' || color === 'transparent') &&
+                docStyle.backgroundImage === 'none' && document.body) {
+              color = window.getComputedStyle(document.body).backgroundColor;
+            }
+            return color || '';
+          }
+
+          var lastReportedColor = '';
+          function reportBackgroundColor() {
+            try {
+              var color = getPageBackgroundColor();
+              if (color === lastReportedColor) return;
+              lastReportedColor = color;
+              window.parent.postMessage({
+                type: 'ATARI_CODE_EMBED_BACKGROUND_COLOR',
+                backgroundColor: color
+              }, '*');
+            } catch (e) {}
+          }
+
+          // The page background usually changes through an attribute on html
+          // or body (for example a theme class), a style sheet in head, or the
+          // system color scheme.
+          if (typeof MutationObserver !== 'undefined') {
+            var observer = new MutationObserver(reportBackgroundColor);
+            observer.observe(document.documentElement, {attributes: true});
+            if (document.body) {
+              observer.observe(document.body, {attributes: true});
+            }
+            if (document.head) {
+              observer.observe(document.head, {
+                attributes: true,
+                childList: true,
+                subtree: true,
+                characterData: true
+              });
+            }
+          }
+          var colorSchemeQuery =
+              window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)');
+          if (colorSchemeQuery && colorSchemeQuery.addEventListener) {
+            colorSchemeQuery.addEventListener('change', reportBackgroundColor);
+          }
+          window.addEventListener('load', reportBackgroundColor);
+          window.addEventListener('transitionend', reportBackgroundColor);
+          window.addEventListener('animationend', reportBackgroundColor);
+          reportBackgroundColor();
+        })();
+      </script>
+    </body></html>

@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ortografia Catalana – Recull d'activitats</title>
+<style>
+  :root{
+    --bg:#f0fdf4;
+    --bg2:#ecfccb;
+    --ink:#1e293b;
+    --muted:#64748b;
+    --white:#ffffff;
+    --shadow:0 20px 40px -10px rgba(15,23,42,.18);
+    --radius:24px;
+    --transition:all .35s cubic-bezier(.23,1,.32,1);
+    --c-diftongs:#14b8a6;
+    --c-accent:#8b5cf6;
+    --c-bv:#f59e0b;
+    --c-mn:#06b6d4;
+    --c-sscz:#10b981;
+    --c-gj:#ec4899;
+    --c-alt:#a855f7;
+    --c-rllh:#f97316;
+    --c-llistes:#64748b;
+    --c-joc:#ef4444;
+    --c-frases:#22c55e;
+    --c-mes:#94a3b8;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;font-family:'Segoe UI',Roboto,system-ui,-apple-system,sans-serif;background:linear-gradient(135deg,#e0f2fe 0%,#fce7f3 45%,#dcfce7 100%);color:var(--ink);line-height:1.5;min-height:100vh}
+  .contenidor{max-width:1100px;margin:0 auto;padding:2rem 1rem}
+  header{text-align:center;margin-bottom:3.5rem;position:relative;overflow:hidden;border-radius:40px;padding:3rem 1.5rem;background:linear-gradient(135deg,rgba(255,255,255,.7),rgba(255,255,255,.4));border:1px solid rgba(255,255,255,.6);box-shadow:var(--shadow);backdrop-filter:blur(8px)}
+  header svg{width:90px;height:90px;filter:drop-shadow(0 6px 12px rgba(0,0,0,.15));animation:float 6s ease-in-out infinite}
+  .capsa-tags{display:flex;flex-wrap:wrap;gap:.55rem;justify-content:center;margin-top:1.1rem}
+  .tag{background:var(--white);color:var(--ink);border:1px solid rgba(15,23,42,.12);padding:.45rem 1rem;border-radius:999px;font-weight:700;font-size:.85rem;box-shadow:0 4px 12px -4px rgba(0,0,0,.08);cursor:default;transition:var(--transition)}
+  .tag:hover{transform:translateY(-2px);border-color:rgba(15,23,42,.25)}
+  h1{font-size:2.6rem;margin:0 0 .6rem;color:#0f172a;font-weight:900;letter-spacing:-.02em}
+  .subtitol{font-size:1.15rem;color:var(--muted);margin:0;font-weight:600}
+  .filtre{display:flex;flex-wrap:wrap;gap:.5rem;justify-content:center;margin-bottom:3rem}
+  .filtre button{background:var(--white);border:1px solid rgba(15,23,42,.14);padding:.5rem 1.1rem;border-radius:999px;cursor:pointer;font-weight:700;font-size:.9rem;color:var(--ink);box-shadow:0 6px 18px -6px rgba(0,0,0,.1);transition:var(--transition)}
+  .filtre button.actiu{border-color:#2563eb;box-shadow:0 0 0 4px rgba(37,99,235,.15),var(--shadow);background:#eff6ff}
+  .filtre button:focus{outline:none;border-color:#2563eb}
+  .tema{margin-bottom:3.5rem;opacity:0;transform:translateY(20px);animation:fadeUp .6s ease forwards}
+  h2.titol-tema{font-size:1.4rem;margin:0 0 1.1rem;padding-left:1rem;border-left:7px solid var(--c-diftongs);color:#0f172a;display:flex;align-items:center;gap:.6rem}
+  h2.titol-tema::before{content:'';width:14px;height:14px;border-radius:50%;background:currentColor}
+  .graella{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:1.5rem}
+  .card{background:var(--white);border:1px solid rgba(15,23,42,.08);border-radius:var(--radius);padding:1.75rem;display:flex;flex-direction:column;color:inherit;text-decoration:none;transition:var(--transition);box-shadow:0 8px 24px -6px rgba(0,0,0,.06);position:overflow:hidden}
+  .card::before{content:'';position:absolute;top:0;left:0;width:100%;height:6px;background:linear-gradient(90deg,var(--c-diftongs),var(--c-diftongs))}
+  .card:hover{transform:translateY(-7px) scale(1.01);box-shadow:0 24px 48px -12px rgba(0,0,0,.16);border-color:rgba(15,23,42,.18)}
+  .icone{font-size:2.4rem;line-height:1;margin-bottom:.9rem;display:block}
+  .card h3{margin:0 0 .55rem;font-size:1.15rem;font-weight:800;color:#0f172a}
+  .card p{margin:0 0 1.2rem;font-size:.92rem;color:var(--muted);flex:1}
+  .obrir{background:#0f172a;color:#fff;border:none;padding:.7rem 1.1rem;border-radius:12px;font-weight:800;cursor:pointer;font-size:.9rem;transition:var(--transition);box-shadow:0 10px 20px -6px rgba(15,23,42,.25)}
+  .obrir:hover{background:#334155;transform:translateY(-2px)}
+  .obrir .icone-b{font-size:1.1rem;margin-right:.5rem}
+  .avertiment{background:#fffbeb;border:1px solid #fcd34d;color:#92400e;padding:1.2rem 1.6rem;border-radius:16px;margin-bottom:2rem;box-shadow:0 10px 24px -8px rgba(245,158,11,.12)}
+  peu{text-align:center;padding:2.5rem 1rem;color:var(--muted);font-size:.95rem;border-top:1px solid rgba(15,23,42,.08);font-weight:600}
+  @keyframes fadeUp{to{opacity:1;transform:none}}
+  @keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
+  @media(max-width:768px){h1{font-size:1.9rem}.contenidor{padding:1rem}}
+</style>
+</head>
+<body>
+<div class="contenidor">
+<header>
+<svg viewBox="0 0 64 64" fill="none" stroke="#2563eb" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+<rect x="8" y="8" width="48" height="48" rx="6"/>
+<path d="M16 20h32M20 28h24M24 36h16"/>
+<circle cx="32" cy="14" r="2"/>
+</svg>
+<h1>Ortografia Catalana</h1>
+<p class="subtitol">Recull d'activitats d'ortografia. Tria un tema i obri l'activitat en una finestra nova.</p>
+<div class="capsa-tags">
+<span class="tag">Diftons i hiats</span>
+<span class="tag">Accentuació i dièresi</span>
+<span class="tag">B / V</span>
+<span class="tag">M / N · NF · MF</span>
+<span class="tag">S / SS / C / Ç / Z</span>
+<span class="tag">G / J / TG / TJ / TX</span>
+<span class="tag">Alteracions</span>
+<span class="tag">R/RR · L/LL/L·L · H/∅</span>
+<span class="tag">Llistes generals</span>
+<span class="tag">Gamificada</span>
+<span class="tag">Correcció de frases</span>
+</div>
+</header>
+
+<div class="filtre" id="filtres">
+<button class="actiu" data-tema="tots">Tots</button>
+<button data-tema="diftongs">Diftons i hiats</button>
+<button data-tema="accentuacio">Accentuació i dièresi</button>
+<button data-tema="bv">B/V i consonants dobles</button>
+<button data-tema="mn">Entrena NF / MF / MB / MV / NV / MM / NM · v2.0</button>
+<button data-tema="sscz">S / SS / C / Ç / Z</button>
+<button data-tema="gj">G / J / TG / TJ / TX</button>
+<button data-tema="alteracions">Alteracions ortogràfiques</button>
+<button data-tema="llistes">Llistes generals i catàleg</button>
+<button data-tema="gamificada">Gamificada</button>
+<button data-tema="frases">Correcció de frases</button>
+<button data-tema="mes">Més activitats</button>
+</div>
+
+<!-- DIFTONS I HIATS -->
+<section class="tema" id="diftongs">
+<h2 class="titol-tema" style="border-left-color:var(--c-diftongs)">Diftons i hiats</h2>
+<div class="graella">
+<a class="card" href="htmls ortografia/activitats-diftongs-hiats.html#act-diftong-hiat" target="_blank" rel="noopener">
+<span class="icone">🌊</span>
+<h3>Diftong o hiat? (pràctica inicial)</h3>
+<p>Nivell 1. Distingui diftongs i hiats en paraules senzilles.</p>
+<button class="obrir"><span class="icone-b">🔗</span>Obrir activitat</button>
+</a>
+<a class="card" href="htmls ortografia/activitats-diftongs-hiats.html" target="_blank" rel="noopener">
+<span class="icone">🔎</span>
+<h3>Diftong o hiat?</h3>
+<p>48 paraules del dossier.</p>
+<button class="obrir"><span class="icone-b">🔗</span>Obrir activitat</button>
+</a>
+<a class="card" href="htmls ortografia/activitats-diftongs-hiats.html" target="_blank" rel="noopener">
+<span class="icone">↗️</span>
+<h3>Creixent o decreixent?</h3>
+<p>Tipus de diftongs creixents i decreixents.</p>
+<button class="obrir"><span class="icone-b">🔗</span>Obrir activitat</button>
+</a>
+</div>
+</section>
+
+<!-- ACCENTUACIÓ -->
+<section class="tema" id="accentuacio">
+<h2 class="titol-tema" style="border-left-color:var(--c-accent)">Accentuació i dièresi</h2>
+<div class="graella">
+<a class="card" href="htmls ortografia/saved_resource(1).html" target="_blank" rel="noopener">
+<span class="icone">À</span>
+<h3>Accentuació i dièresi · Nivell intermedi</h3>
+<p>Activitat 6B. Practica accents oberts, tancats i dièresi bàsica.</p>
+<button class="obrir"><span class="icone-b">🔗</span>Obrir activitat</button>
+</a>
+</div>
+</section>
+
+<!-- B / V -->
+<section class="tema" id="bv">
+<h2 class="titol-tema" style="border-left-color:var(--c-bv)">B / V i consonants dobles</h2>
+<div class="graella">
+<a class="card" href="htmls ortografia/saved_resource.html" target="_blank" rel="noopener">
+<span class="icone">B</span>
+<h3>Entrena B / V</h3>
+<p>Versió 2.0. Exercici d'entrenament de les grafies b i v.</p>
+<button class="obrir"><span class="icone-b">🔗</span>Obrir activitat</button>
+</a>
+<a class="card" href="htmls ortografia/saved_resource(2).html" target="_blank" rel="noopener">
+<span class="icone">📋</span>
+<h3>Llista B / V (90 paraules)</h3>
+<p>Llista amb enllaços al DIEC per consultar cada paraula.</p>
+<button class="obrir"><span class="icone-b">🔗</span>Obrir activitat</button>
+</a>
+</div>
+</section>
+
+<!-- M / N i combinacions -->
+<section class="tema" id="mn">
+<h2 class="titol-tema" style="border-left-color:var(--c-mn)">Entrena NF / MF / MB / MV / NV / MM / NM · v2.0 · Consonantes dobles i compostes</h2>
+<div class="graella">
+<a class="card" href="htmls ortografia/saved_resource(10).html" target="_blank" rel="noopener">
+<span class="icone">🔠</span>
+<h3>Entrena B / V · MB / MV / NV / MM / NM</h3>
+<p>Versió 1.7. Entrena combinacions de consonants dobles.</p>
+<button class="obrir"><span class="icone-b">🔗</span>Obrir activitat</button>
+</a>
+<a class="card" href="htmls ortografia/saved_resource(11).html" target="_blank" rel="noopener">
+<span class="icone">📕</span>
+<h3>Catàleg de paraules · Vocabulari activitat 10</h3>
+<p>Llista general de paraules per treballar l'ortografia.</p>
+<button class="obrir"><span class="icone-b">🔗</span>Obrir activitat</button>
+</a>
+<a class="card" href="htmls ortografia/saved_resource(12).html" target="_blank" rel="noopener">
+<span class="icone">🔠</span>
+<h3>Entrena NF / MF / MB / MV / NV / MM / NM</h3>
+<p>Versió 2.0. Consonantes dobles i compostes.</p>
+<button class="obrir"><span class="icone-b">🔗</span>Obrir activitat</button>
+</a>
+<a class="card" href="htmls ortografia/saved_resource(13).html" target="_blank" rel="noopener">
+<span class="icone">📖</span>
+<h3>Llista MF / NF / MB / MV / MM / NM / NV</h3>
+<p>Llista gran validada amb enllaços al DIEC.</p>
+<button class="obrir"><span class="icone-b">🔗</span>Obrir activitat</button>
+</a>
+</div>
+</section>
+
+<!-- S / SS / C / Ç / Z -->
+<section class="tema" id="sscz">
+<h2 class="titol-tema" style="border-left-color:var(--c-sscz)">S / SS / C / Ç / Z</h2>
+<div class="graella">
+<a class="card" href="htmls ortografia/saved_resource(3).html" target="_blank" rel="noopener">
+<span class="icone">S</span>
+<h3>S sonora i s sorda</h3>
+<p>Repassa la regla d'ortografia de cada so de la s.</p>
+<button class="obrir"><span class="icone-b">🔗</span>Obrir activitat</button>
+</a>
+<a class="card" href="htmls ortografia/saved_resource(5).html" target="_blank" rel="noopener">
+<span class="icone">📝</span>
+<h3>Llista de paraules per grafia (S, SS, C, Ç, Z)</h3>
+<p>Comprovació automàtica amb el DIEC.</p>
+<button class="obrir"><span class="icone-b">🔗</span>Obrir activitat</button>
+</a>
+<a class="card" href="htmls ortografia/saved_resource(9).html" target="_blank" rel="noopener">
+<span class="icone">🔁</span>
+<h3>Repàs: QU / C / Ç / GÜ / GU / G</h3>
+<p>Llista generada automàticament a partir del fitxer d'activitat.</p>
+<button class="obrir"><span class="icone-b">🔗</span>Obrir activitat</button>
+</a>
+</div>
+</section>
+
+<!-- G / J / TG / TJ / TX -->
+<section class="tema" id="gj">
+<h2 class="titol-tema" style="border-left-color:var(--c-gj)">G / J / TG / TJ / TX</h2>
+<div class="graella">
+<a class="card" href="htmls ortografia/saved_resource(6).html" target="_blank" rel="noopener">
+<span class="icone">G</span>
+<h3>Entrena G / J / TG / TJ / TX (v2)</h3>
+<p>Practica les grafies del so /ʤ/ i variants.</p>
+<button class="obrir"><span class="icone-b">🔗</span>Obrir activitat</button>
+</a>
+<a class="card" href="htmls ortografia/saved_resource(7).html" target="_blank" rel="noopener">
+<span class="icone">📚</span>
+<h3>Llista de paraules – G / J / TG / TJ / TX</h3>
+<p>Llista de paraules per aquesta família de grafies.</p>
+<button class="obrir"><span class="icone-b">🔗</span>Obrir activitat</button>
+</a>
+</div>
+</section>
+
+<!-- ALTERACIONS (després de totes les activitats d'ortografia) -->
+<section class="tema" id="alteracions">
+<h2 class="titol-tema" style="border-left-color:var(--c-alt)">Alteracions ortogràfiques</h2>
+<div class="graella">
+<a class="card" href="htmls ortografia/saved_resource(8).html" target="_blank" rel="noopener">
+<span class="icone">🔄</span>
+<h3>Entrena Alteracions ortogràfiques (v3 amb esmenes)</h3>
+<p>Versió amb esmenes incloses.</p>
+<button class="obrir"><span class="icone-b">🔗</span>Obrir activitat</button>
+</a>
+</div>
+</section>
+
+<!-- R/RR · L/LL/L·L · H/∅ -->
+<section class="tema" id="rllh">
+<h2 class="titol-tema" style="border-left-color:var(--c-rllh)">R/RR · L/LL/L·L · H/∅</h2>
+<div class="graella">
+<a class="card" href="htmls ortografia/saved_resource(14).html" target="_blank" rel="noopener">
+<span class="icone">⚡</span>
+<h3>Grafies R/RR · L/LL/L·L · H/∅</h3>
+<p>Completa la paraula amb la grafia correcta. Modes pràctica i competició.</p>
+<button class="obrir"><span class="icone-b">🔗</span>Obrir activitat</button>
+</a>
+<a class="card" href="htmls ortografia/saved_resource(15).html" target="_blank" rel="noopener">
+<span class="icone">✅</span>
+<h3>Validació DIEC · 116 paraules</h3>
+<p>Validació de l'activitat R/RR · L/LL/L·L · H/∅. Format per grafia.</p>
+<button class="obrir"><span class="icone-b">🔗</span>Obrir activitat</button>
+</a>
+</div>
+</section>
+
+<!-- LLISTES GENERALS -->
+<section class="tema" id="llistes">
+<h2 class="titol-tema" style="border-left-color:var(--c-llistes)">Llistes generals i catàleg</h2>
+<div class="graella">
+<a class="card" href="htmls ortografia/saved_resource(4).html" target="_blank" rel="noopener">
+<span class="icone">🇨🇦</span>
+<h3>Entrena les Grafies – Català</h3>
+<p>Exercici general de grafies de la llengua catalana.</p>
+<button class="obrir"><span class="icone-b">🔗</span>Obrir activitat</button>
+</a>
+<a class="card" href="htmls ortografia/saved_resource(18).html" target="_blank" rel="noopener">
+<span class="icone">📃</span>
+<h3>Grafies Català – Llista Completa</h3>
+<p>Llista completa de grafies del català.</p>
+<button class="obrir"><span class="icone-b">🔗</span>Obrir activitat</button>
+</a>
+</div>
+</section>
+
+<!-- GAMIFICADA -->
+<section class="tema" id="gamificada">
+<h2 class="titol-tema" style="border-left-color:var(--c-joc)">Gamificada</h2>
+<div class="graella">
+<a class="card" href="htmls ortografia/activitat-gamificada.html" target="_blank" rel="noopener">
+<span class="icone">🎮</span>
+<h3>Ortografia Gamificada · v11 FINAL</h3>
+<p>Activitat amb mecànica de joc per practicar l'ortografia.</p>
+<button class="obrir"><span class="icone-b">🔗</span>Obrir activitat</button>
+</a>
+</div>
+</section>
+
+<!-- CORRECCIÓ DE FRASES -->
+<section class="tema" id="frases">
+<h2 class="titol-tema" style="border-left-color:var(--c-frases)">Correcció de frases</h2>
+<div class="graella">
+<a class="card" href="htmls ortografia/saved_resource(16).html" target="_blank" rel="noopener">
+<span class="icone">✏️</span>
+<h3>Ortografia Catalana – Frases per a corregir</h3>
+<p>Recull de frases per treballar l'ortografia i correcció d'errors.</p>
+<button class="obrir"><span class="icone-b">🔗</span>Obrir activitat</button>
+</a>
+</div>
+</section>
+
+<div class="avertiment">
+<strong>Nota:</strong> els fitxers sense contingut (desafiu de Cloudflare) s'han deixat fora del recull. Pots afegir-ne nous al theme corresponent quan vulguis.
+</div>
+
+<section class="tema" id="mes">
+<h2 class="titol-tema" style="border-left-color:var(--c-mes)">Més activitats (espai per ampliar)</h2>
+<p style="color:var(--muted);text-align:center">Aquí pots afegir noves cards d'activitats en el futur.</p>
+</section>
+
+</div>
+<footer class="peu">
+Recull d'activitats d'ortografia catalana. Cada obrir s'obre en una pàgina nova.
+</footer>
+
+<script>
+const btns=document.querySelectorAll('.filtre button');
+const temas=document.querySelectorAll('.tema');
+function filtre(tema){
+btns.forEach(b=>b.classList.toggle('actiu',b.dataset.tema===tema || (tema==='tots'&&b.dataset.tema==='tots')));
+temas.forEach(t=>{
+if(tema==='tots'){t.style.display='block';t.removeAttribute('oculta');}
+else{t.style.display=t.id===tema?'block':'none';if(t.id!==tema)t.setAttribute('oculta','');else t.removeAttribute('oculta');}
+});
+}
+btns.forEach(b=>b.addEventListener('click',()=>filtre(b.dataset.tema)));
+</script>
+</body>
+</html>
